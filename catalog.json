@@ -1,0 +1,15 @@
+{
+  "pages": [
+    {
+      "id": "gpu-explainer",
+      "title": "显卡透视：拆开一块显卡，看画面怎样被算出来",
+      "summary": "四级放大看显卡硬件，逐步跟踪一次绘制调用，内置软件光栅化器演示渲染管线，还有 CPU 与 GPU 的并行计算比赛。",
+      "url": "pages/gpu-explainer/",
+      "category": "计算机",
+      "tags": ["显卡", "GPU", "图形学", "交互演示"],
+      "level": "入门",
+      "added": "2026-12-02",
+      "icon": "🖥️"
+    }
+  ]
+}

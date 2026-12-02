@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="显卡透视：交互式显卡科普，四级放大看显卡硬件，跟踪一次绘制调用，演示渲染管线与并行计算。知新学习站免费学习页面。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>显卡透视</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;800&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, a museum cutaway for curious people
+   IDEA an engineer's cutaway plate: the same machine seen at four magnifications, with live current running through it
+   PICTURE the zoomable hardware stage with cyan data packets and pink command packets travelling real paths
+   COLOUR deep sea #0a2540 ground, sky #8fd3ff for data, signal pink #ff5c8a for control, yellow for power, orange for heat
+   TYPE Hanken Grotesk 300/800 + Noto Sans SC
+   LAYOUT title across the top, stage left with explanation panel right on laptop; on phone title, stage (scrolls sideways), panel */
+:root{color-scheme:dark;--bg:#0a2540;--bg2:#0d2d4f;--panel:#113659;--panel2:#164270;--line:#2a5884;--ink:#f3f8ff;--mute:#a7c1da;--data:#8fd3ff;--ctrl:#ff5c8a;--pow:#ffd166;--heat:#ff8c42;--ok:#7be0a8}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk","Noto Sans SC",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(34px,5vw,52px);line-height:1.08;letter-spacing:-.02em;margin:0 0 12px}
+h2{font-weight:800;font-size:clamp(26px,3.2vw,36px);line-height:1.12;letter-spacing:-.02em;margin:0 0 8px}
+h3{font-size:19px;margin:0 0 6px;line-height:1.3}
+p{margin:0 0 10px}
+.lede{font-size:18px;color:var(--mute);max-width:56em}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+.top{padding-bottom:18px}
+.entries{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.entry{display:flex;flex-direction:column;gap:2px;text-decoration:none;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:150px;flex:1 1 150px}
+.entry b{font-size:15px}
+.entry span{font-size:13px;color:var(--mute)}
+.entry:hover,.entry:focus-visible{border-color:var(--data);outline:none}
+.navbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding-block:8px}
+.navbar .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.navbar a{color:var(--mute);text-decoration:none;padding:8px 12px;border-radius:8px;white-space:nowrap;font-size:15px}
+.navbar a:hover{color:var(--ink);background:var(--panel)}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:11}
+section+section{border-top:1px solid var(--line)}
+.sec-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:end;margin-bottom:16px}
+.sec-head p{margin:0;max-width:46em;color:var(--mute)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+button,.btn{font:inherit;font-size:15px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 14px;min-height:40px;cursor:pointer}
+button:hover{border-color:var(--data)}
+button:focus-visible{outline:2px solid var(--data);outline-offset:2px}
+button.on{background:var(--data);color:#06213b;border-color:var(--data);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+.ladder{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.ladder .arrow{color:var(--mute);padding:0 2px}
+.ladder button b{font-weight:800;margin-right:6px;color:var(--data)}
+.ladder button.on b{color:#06213b}
+.hw-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:1000px){.hw-grid{grid-template-columns:minmax(0,1fr) 330px}}
+.stage-box{background:var(--bg2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.stage-scroll{overflow-x:auto}
+#stage{display:block;width:100%;min-width:820px;height:auto;aspect-ratio:1000/600}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);font-size:14px}
+.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;min-height:32px}
+.tog input{width:18px;height:18px;accent-color:var(--data)}
+.sw{display:inline-block;width:22px;height:4px;border-radius:2px}
+.hint-x{display:none;font-size:13px;color:var(--mute);padding:6px 14px 0}
+@media(max-width:860px){.hint-x{display:block}}
+input[type=range]{accent-color:var(--data);width:120px;height:28px}
+#info h3{font-size:22px;margin-bottom:4px}
+#info .tag{font-size:13px;color:var(--data);margin-bottom:8px}
+#info dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:12px 0;font-size:14px}
+#info dt{color:var(--mute)}
+#info dd{margin:0;font-weight:600}
+#info .flows{font-size:14px;margin:10px 0 0;padding:0;list-style:none}
+#info .flows li{display:flex;gap:8px;align-items:center;padding:3px 0}
+#info .zoom{margin-top:12px;width:100%;background:var(--data);color:#06213b;font-weight:700;border-color:var(--data)}
+/* svg styling */
+.comp{cursor:pointer}
+.comp>.box{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.comp:hover>.box{stroke:var(--data)}
+.comp.sel>.box{stroke:var(--data);stroke-width:3}
+.lbl{fill:var(--ink);font-size:17px;font-weight:600;pointer-events:none}
+.sub{fill:var(--mute);font-size:13px;pointer-events:none}
+.tiny{fill:var(--mute);font-size:11px;pointer-events:none}
+.flbl{font-size:13px;pointer-events:none;paint-order:stroke;stroke:var(--bg2);stroke-width:4px}
+.flow{fill:none;stroke-width:2;stroke-dasharray:4 5;opacity:.55}
+.t-data{stroke:var(--data);fill:var(--data)}
+.t-ctrl{stroke:var(--ctrl);fill:var(--ctrl)}
+.t-pow{stroke:var(--pow);fill:var(--pow)}
+.t-heat{stroke:var(--heat);fill:var(--heat)}
+.flow.t-data,.flow.t-ctrl,.flow.t-pow,.flow.t-heat{fill:none}
+.flbl.t-data,.flbl.t-ctrl,.flbl.t-pow,.flbl.t-heat{stroke:var(--bg2)}
+.pk{stroke:none}
+svg.no-data .t-data,svg.no-ctrl .t-ctrl,svg.no-pow .t-pow,svg.no-heat .t-heat{display:none}
+svg.cooler .flbl:not(.t-heat){display:none}
+svg.focus .flow:not(.rel),svg.focus .pk:not(.rel),svg.focus .flbl:not(.rel){opacity:.12}
+svg.focus .flow.rel{opacity:1;stroke-dasharray:none}
+.zoomable>.box{stroke-dasharray:6 4}
+.badge{fill:var(--data);font-size:12px;font-weight:700;pointer-events:none}
+.core{fill:#1d4c7a;transition:fill .12s}
+.core.on{fill:var(--data)}
+.core.on2{fill:var(--ctrl)}
+.unit-on>.box{fill:#2b6aa6}
+.fan{transform-box:fill-box;transform-origin:center;animation:spin 1.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#stage.lv-in{animation:zin .45s ease-out}
+@keyframes zin{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.fan{animation:none}#stage.lv-in{animation:none}html{scroll-behavior:auto}}
+/* software */
+.sw-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:900px){.sw-grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.stack{display:flex;flex-direction:column;gap:0;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.zone{padding:6px 10px 8px;position:relative}
+.zone-h{font-size:13px;color:var(--mute);padding:4px 4px 6px}
+.z-user{background:#0f3355}.z-kern{background:#13304a}.z-bus{background:#2a2440}.z-gpu{background:#0f3a3a}
+.layer{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;border:1px solid transparent;margin-bottom:4px;cursor:pointer;transition:background .2s,border-color .2s}
+.layer:hover{border-color:var(--line)}
+.layer .dot{width:12px;height:12px;border-radius:50%;background:var(--line);flex:none;transition:background .2s,box-shadow .2s}
+.layer .nm{font-weight:600}
+.layer .ds{font-size:13px;color:var(--mute);margin-left:auto;text-align:right}
+.layer.done .dot{background:var(--data)}
+.layer.cur{background:color-mix(in srgb,var(--ctrl) 22%,transparent);border-color:var(--ctrl)}
+.layer.cur .dot{background:var(--ctrl);box-shadow:0 0 0 5px color-mix(in srgb,var(--ctrl) 30%,transparent)}
+.stepbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.stepbar .count{margin-left:auto;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.progress{height:4px;background:var(--line);border-radius:2px;margin-bottom:14px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--ctrl);transition:width .3s}
+pre{background:#071b30;border:1px solid var(--line);border-radius:8px;padding:12px;font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d6e9ff;margin:10px 0;overflow-x:auto}
+pre .c{color:#6f93b5}pre .k{color:var(--ctrl)}pre .n{color:var(--pow)}
+.cmdbuf{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:10px}
+@media(min-width:560px){.cmdbuf{grid-template-columns:minmax(0,1fr) 170px}}
+.cmd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:6px 8px;border-radius:6px;background:#0a2744;margin-bottom:4px;animation:pop .35s ease-out}
+.cmd .hx{color:var(--pow);white-space:nowrap}
+@keyframes pop{from{opacity:0;transform:translateX(-8px)}}
+.empty{font-size:14px;color:var(--mute);padding:10px;border:1px dashed var(--line);border-radius:6px}
+/* pipeline */
+.pl-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.pl-tabs button b{color:var(--data);margin-right:6px}
+.pl-tabs button.on b{color:#06213b}
+.pl-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:1000px){.pl-grid{grid-template-columns:minmax(0,1fr) 360px}}
+#rc{display:block;width:100%;aspect-ratio:16/10;background:#06182b;border-radius:12px 12px 0 0;touch-action:none;cursor:grab}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:8px;margin:10px 0}
+.kv div{background:#0a2744;border-radius:8px;padding:8px 10px}
+.kv b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.kv span{font-size:13px;color:var(--mute)}
+.vt{font:12.5px/1.4 ui-monospace,Menlo,Consolas,monospace;width:100%;border-collapse:collapse}
+.vt td,.vt th{padding:3px 4px;text-align:right;border-bottom:1px solid #1b4268;white-space:nowrap}
+.vt th{color:var(--mute);font-weight:400}
+.vt td:first-child,.vt th:first-child{text-align:left}
+.scroll{overflow-x:auto}
+.formula{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#071b30;border-radius:8px;padding:10px 12px;margin:8px 0;color:#d6e9ff;overflow-x:auto}
+#pxinfo{font-size:14px;min-height:3em;color:var(--mute)}
+/* compute */
+.race{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:760px){.race{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.mgrid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;max-width:340px;margin:10px 0}
+.mgrid i{aspect-ratio:1;border-radius:3px;background:#0a2744;position:relative}
+.mgrid i.cur{outline:2px solid var(--ctrl);outline-offset:-1px}
+.big{font-size:clamp(30px,4vw,44px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.ws-grid{display:grid;gap:2px;margin:12px 0}
+.ws-row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:center;font-size:13px;color:var(--mute)}
+.ws-cells{display:grid;gap:1px}
+.ws-cells i{height:16px;background:#0a2744;border-radius:1px}
+.ws-cells i.C{background:var(--data)}
+.ws-cells i.L{background:var(--ctrl)}
+.ws-cells i.W{background:repeating-linear-gradient(135deg,#2a4f75 0 2px,#0a2744 2px 5px)}
+.ws-cells i.r{background:#1a466f}
+.ws-cells i.busy{background:var(--ok)}
+.ws-cells i.idle{background:#3a1f33}
+.ws-cells i.hid{visibility:hidden}
+.legend-row{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute)}
+.legend-row span{display:inline-flex;align-items:center;gap:6px}
+.legend-row i{width:14px;height:14px;border-radius:2px;display:inline-block}
+.ctl-row{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;font-size:14px}
+.ctl-row label{display:inline-flex;gap:8px;align-items:center}
+.ctl-row output{font-variant-numeric:tabular-nums;font-weight:700;min-width:2.5em}
+table.cmp{width:100%;border-collapse:collapse;font-size:15px}
+table.cmp th,table.cmp td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.cmp th{color:var(--mute);font-weight:400}
+table.cmp td:nth-child(2){color:var(--ink)}
+table.cmp td:nth-child(3){color:var(--data);font-weight:600}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:16px}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+/* frame */
+.gantt{position:relative;margin-top:12px}
+.lane{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;align-items:center;margin-bottom:6px}
+.lane>span{font-size:14px;color:var(--mute);text-align:right}
+.track{position:relative;height:38px;background:#0a2744;border-radius:6px;overflow:hidden}
+.blk{position:absolute;top:3px;bottom:3px;border-radius:4px;font-size:12px;color:#06213b;font-weight:600;padding:0 4px;display:flex;align-items:center;overflow:hidden;white-space:nowrap;border-left:1px solid rgba(0,0,0,.35)}
+.axis{position:relative;height:22px;margin-left:114px;font-size:12px;color:var(--mute)}
+.axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.vs{position:absolute;top:0;bottom:22px;width:0;border-left:1px dashed #6f93b5;pointer-events:none}
+.ph{position:absolute;top:0;bottom:22px;width:2px;background:var(--ink);pointer-events:none;box-shadow:0 0 8px var(--ink)}
+#nowtxt{font-size:17px;margin-top:10px;min-height:3.2em}
+#nowtxt b{color:var(--data)}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:600px){.sec-head{grid-template-columns:minmax(0,1fr)}.lane{grid-template-columns:64px minmax(0,1fr)}.axis{margin-left:74px}.layer .ds{display:none}table.cmp{font-size:14px}table.cmp th,table.cmp td{padding:8px 4px}.blk{font-size:10px}}
+</style>
+</head>
+<body>
+<a href="../../" style="position:fixed;left:12px;bottom:12px;z-index:9999;background:#1f6f5c;color:#fff;padding:6px 12px;border-radius:999px;font:14px/1.4 -apple-system,'PingFang SC','Microsoft YaHei',sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.25)">← 返回知新学习站</a>
+
+<header class="band top">
+  <div class="wrap">
+    <h1>拆开一块显卡，看画面怎样被算出来</h1>
+    <p class="lede">从整机一路放大到芯片里的计算单元，再沿着软件栈、渲染管线和并行算法各走一遍。图中青色的小点是数据，粉色是控制命令，黄色是电力，橙色是热量。从哪里开始都可以。</p>
+    <div class="entries">
+      <a class="entry" href="#hw-system"><b>整机</b><span>CPU、内存与显卡如何配合</span></a>
+      <a class="entry" href="#hw-card"><b>显卡板卡</b><span>芯片、显存、供电、散热</span></a>
+      <a class="entry" href="#hw-chip"><b>GPU 芯片</b><span>几十个计算街区与缓存</span></a>
+      <a class="entry" href="#hw-sm"><b>流多处理器</b><span>32 个线程齐步走</span></a>
+      <a class="entry" href="#software"><b>一条命令的旅程</b><span>从游戏代码到 GPU</span></a>
+      <a class="entry" href="#pipeline"><b>三角形变像素</b><span>可拖动的渲染管线</span></a>
+      <a class="entry" href="#compute"><b>并行的力量</b><span>矩阵乘法与线程调度</span></a>
+    </div>
+  </div>
+</header>
+
+<nav class="navbar band" style="padding-block:6px"><div class="wrap">
+  <a href="#hw">硬件透视</a><a href="#software">软件栈</a><a href="#pipeline">渲染管线</a><a href="#compute">并行计算</a><a href="#frame">一帧的旅程</a>
+</div></nav>
+
+<section id="hw" class="band"><div class="wrap">
+  <div class="sec-head"><div><h2>硬件透视：四级放大</h2><p>点击任意部件查看它做什么、和谁交换什么；虚线框的部件可以继续放大。选中部件后，与它相关的数据流会高亮。</p></div></div>
+  <div class="ladder" id="ladder"></div>
+  <div class="hw-grid">
+    <div class="stage-box">
+      <div class="hint-x">图较宽，可左右滑动查看</div>
+      <div class="stage-scroll"><svg id="stage" viewBox="0 0 1000 600" role="img" aria-label="显卡硬件结构动态示意图"></svg></div>
+      <div class="ctrls">
+        <label class="tog"><input type="checkbox" id="f-data" checked><span class="sw" style="background:var(--data)"></span>数据流</label>
+        <label class="tog"><input type="checkbox" id="f-ctrl" checked><span class="sw" style="background:var(--ctrl)"></span>控制流</label>
+        <label class="tog"><input type="checkbox" id="f-pow" checked><span class="sw" style="background:var(--pow)"></span>电力</label>
+        <label class="tog"><input type="checkbox" id="f-heat" checked><span class="sw" style="background:var(--heat)"></span>热量</label>
+        <label class="tog">速度 <input type="range" id="spd" min="0" max="3" step="0.25" value="1"></label>
+        <button id="cooler" hidden>装回散热器</button>
+      </div>
+    </div>
+    <aside id="info" class="panel" aria-live="polite"></aside>
+  </div>
+</div></section>
+
+<section id="software" class="band"><div class="wrap">
+  <div class="sec-head"><div><h2>软件栈：一次“画个立方体”的请求走了多远</h2><p>游戏不能直接指挥显卡。请求要穿过图形 API、驱动、操作系统，最后通过 PCIe 变成 GPU 能读懂的命令包。逐步点“下一步”，看命令缓冲区和环形缓冲区如何变化。</p></div></div>
+  <div class="sw-grid">
+    <div class="stack" id="swstack"></div>
+    <div class="panel">
+      <div class="stepbar"><button id="sw-prev">上一步</button><button id="sw-next" class="on">下一步</button><button id="sw-auto">自动播放</button><span class="count" id="sw-count"></span></div>
+      <div class="progress"><i id="sw-prog"></i></div>
+      <h3 id="sw-title"></h3>
+      <p id="sw-text"></p>
+      <pre id="sw-code"></pre>
+      <div class="cmdbuf">
+        <div><div class="small mute" style="margin-bottom:6px">命令缓冲区（在系统内存中）</div><div id="sw-cmds"></div></div>
+        <div><div class="small mute" style="margin-bottom:6px">环形缓冲区</div><svg id="ring" viewBox="0 0 170 170" style="width:100%;max-width:170px"></svg><div class="small mute" id="ring-txt"></div></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section id="pipeline" class="band"><div class="wrap">
+  <div class="sec-head"><div><h2>渲染管线：一个立方体变成像素</h2><p>下面是一个真正在运行的小型软件光栅化器，每个大方格就是一个像素。切换阶段看 GPU 每一步做了什么；在画面上拖动可以旋转立方体，悬停可以查看单个像素。</p></div></div>
+  <div class="pl-tabs" id="pltabs"></div>
+  <div class="pl-grid">
+    <div class="stage-box">
+      <canvas id="rc"></canvas>
+      <div class="ctrls">
+        <label class="tog"><input type="checkbox" id="pl-spin" checked>自动旋转</label>
+        <label class="tog"><input type="checkbox" id="pl-cull" checked>背面剔除</label>
+        <label class="tog"><input type="checkbox" id="pl-z" checked>深度测试</label>
+        <label class="tog">分辨率 <input type="range" id="pl-res" min="32" max="128" step="16" value="64"><output id="pl-reso" class="small"></output></label>
+      </div>
+    </div>
+    <div class="panel">
+      <h3 id="pl-title"></h3>
+      <p id="pl-text" class="small"></p>
+      <div id="pl-extra"></div>
+      <div class="kv" id="pl-kv"></div>
+      <div id="pxinfo">把鼠标移到画面上，查看某个像素的数据。</div>
+    </div>
+  </div>
+</div></section>
+
+<section id="compute" class="band"><div class="wrap">
+  <div class="sec-head"><div><h2>并行的力量：同一道题，两种做法</h2><p>CPU 像几位博士，什么难题都能解，但一次只做几件事；GPU 像一万名小学生，每人只会简单算术，却能同时开工。矩阵乘法正是可以拆给一万人的那种题，它也是 3D 变换和 AI 的核心。</p></div></div>
+  <div class="race">
+    <div class="panel">
+      <h3>CPU 单核：逐个计算</h3>
+      <p class="small mute">每个时钟算一次乘加，算完一格再下一格。</p>
+      <div class="mgrid" id="mc"></div>
+      <div class="big" id="mc-n">0</div><div class="small mute">时钟周期，共需 512（前 12 个时钟慢放，之后快进）</div>
+    </div>
+    <div class="panel">
+      <h3>GPU：每格一个线程</h3>
+      <p class="small mute">64 个线程同时开工，每个线程只负责一格，各做 8 次乘加。</p>
+      <div class="mgrid" id="mg"></div>
+      <div class="big" id="mg-n">0</div><div class="small mute" id="mg-s">时钟周期，共需 8</div>
+    </div>
+  </div>
+  <div class="stepbar" style="margin-top:12px"><button id="mm-go" class="on">开始比赛</button><button id="mm-reset">重置</button><span class="small mute">C[i][j] = Σ A[i][k] × B[k][j]，8×8 矩阵共 512 次乘加。颜色越亮，这一格累加得越多。</span></div>
+
+  <div class="two">
+    <div class="panel">
+      <h3>线程束调度：GPU 怎样“藏住”等待</h3>
+      <p class="small">从显存读数据要等几百个时钟。GPU 不去等，而是立刻切换到另一个已经准备好的线程束（warp，32 个线程一组）。线程束越多，执行单元越少空闲。</p>
+      <div class="ctl-row">
+        <label>线程束数 <input type="range" id="ws-w" min="1" max="8" value="4"><output id="ws-wo"></output></label>
+        <label>访存延迟 <input type="range" id="ws-l" min="4" max="30" value="16"><output id="ws-lo"></output></label>
+        <label>每次访存间的计算 <input type="range" id="ws-c" min="1" max="6" value="2"><output id="ws-co"></output></label>
+      </div>
+      <div class="ws-grid" id="ws"></div>
+      <div class="legend-row"><span><i style="background:var(--data)"></i>发射计算指令</span><span><i style="background:var(--ctrl)"></i>发射访存指令</span><span><i style="background:repeating-linear-gradient(135deg,#2a4f75 0 2px,#0a2744 2px 5px)"></i>等待数据</span><span><i style="background:#1a466f"></i>就绪但在排队</span><span><i style="background:#3a1f33"></i>执行单元空闲</span></div>
+      <div style="display:flex;gap:16px;align-items:baseline;margin-top:12px;flex-wrap:wrap"><div class="big" id="ws-u">0%</div><div class="small mute">执行单元利用率（48 个时钟内）</div></div>
+    </div>
+    <div class="panel">
+      <h3>CPU 与 GPU：设计目标不同</h3>
+      <div class="scroll"><table class="cmp">
+        <thead><tr><th></th><th>桌面 CPU</th><th>高端 GPU</th></tr></thead>
+        <tbody>
+          <tr><th>核心数</th><td>8–24 个大核</td><td>约 1–2 万个 FP32 单元</td></tr>
+          <tr><th>频率</th><td>约 5 GHz</td><td>约 2–3 GHz</td></tr>
+          <tr><th>内存带宽</th><td>约 60–100 GB/s</td><td>约 0.5–1.8 TB/s</td></tr>
+          <tr><th>单精度算力</th><td>约 1–3 TFLOPS</td><td>约 30–100 TFLOPS</td></tr>
+          <tr><th>擅长</th><td>复杂分支、低延迟</td><td>海量相同运算、高吞吐</td></tr>
+          <tr><th>藏延迟靠</th><td>大缓存、乱序执行、分支预测</td><td>成千上万线程轮流上场</td></tr>
+        </tbody>
+      </table></div>
+      <p class="small mute" style="margin-top:10px">数字为 2024–2026 年前后主流产品的大致量级。张量核心更进一步：一条指令直接完成一小块矩阵乘法，AI 训练和推理的算力因此再高出数倍。</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="frame" class="band"><div class="wrap">
+  <div class="sec-head"><div><h2>一帧的旅程：CPU、GPU、显示器像流水线一样接力</h2><p>60 Hz 下每 16.7 毫秒刷新一次。三方各忙各的帧：CPU 准备下一帧时，GPU 正在画这一帧，显示器在播上一帧。白线是“此刻”，虚线是显示器的垂直同步。</p></div></div>
+  <div class="panel">
+    <div class="gantt" id="gantt"></div>
+    <div id="nowtxt"></div>
+    <div class="stepbar" style="margin:6px 0 0"><button id="fr-play">暂停</button><span class="small mute">把鼠标放到色块上可以看到这一段在做什么。不同颜色代表不同的帧。</span></div>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <p>说明：芯片布局为示意，部件数量做了简化；规格数字是近年桌面级产品的典型量级，具体因型号而异。渲染管线一节的画面完全由本页脚本逐像素算出，没有使用 GPU 绘图接口。</p>
+</div></footer>
+
+<script>
+{
+/* ============ helpers ============ */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const R=(x,y,w,h,a='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" ${a}/>`;
+const T=(x,y,s,c='lbl',an='middle')=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${an}">${s}</text>`;
+const fanSVG=(cx,cy,r)=>{let b='';for(let i=0;i<9;i++){b+=`<path d="M0 0 C ${r*.25} ${-r*.35} ${r*.6} ${-r*.5} ${r*.95} ${-r*.2} L ${r*.6} 0 Z" transform="rotate(${i*40})" fill="#8aa9c6" opacity=".85"/>`}
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#0b1e33" stroke="#3b6a96" stroke-width="2"/><g transform="translate(${cx} ${cy})"><g class="fan">${b}<circle r="${r*.22}" fill="#c7d8ea"/></g></g>`};
+const FL={data:'数据',ctrl:'控制',pow:'电力',heat:'热量'};
+
+/* ============ hardware info texts ============ */
+const INFO={
+ ssd:{t:'固态硬盘 SSD',b:'游戏的模型、贴图、音效都存放在这里。加载关卡时，它们先被读进系统内存，再上传到显存。',f:[['顺序读取','约 3–14 GB/s'],['接口','NVMe（PCIe 4.0/5.0）']]},
+ ram:{t:'系统内存 DDR5',b:'CPU 的工作台。游戏逻辑、场景数据，以及驱动写好的“命令缓冲区”都先放在这里，GPU 再通过 PCIe 自己来取。',f:[['容量','16–64 GB'],['带宽','约 60–100 GB/s']]},
+ cpu:{t:'处理器 CPU',b:'少量强大的核心，擅长复杂判断。它跑游戏逻辑，并通过驱动给 GPU 写下“任务清单”。它是导演，GPU 是千人摄制组。',f:[['核心','8–24 个'],['频率','约 5 GHz'],['角色','发号施令']]},
+ gpu:{t:'显卡',b:'一台独立的小电脑：有自己的处理器（GPU）、自己的内存（显存）、自己的供电与散热。点下面的按钮把它拆开。',f:[['整卡功耗','约 200–575 W'],['显存','8–32 GB']],zoom:'card'},
+ monitor:{t:'显示器',b:'显卡的显示引擎按刷新率，把帧缓冲里的像素一行一行地发过来，通过 DisplayPort 或 HDMI 线传输。',f:[['4K 144 Hz','约 12 亿像素/秒'],['接口','DP 2.1 / HDMI 2.1']]},
+ psu:{t:'电源 PSU',b:'把市电变成 12 V 直流电。高端显卡常常是整机最耗电的部件，需要单独的供电线。',f:[['12V-2x6 接口','最高 600 W'],['PCIe 插槽','最高 75 W']]},
+ pcb:{t:'印刷电路板 PCB',b:'十几层铜箔与绝缘层叠在一起，GPU 与显存之间几百根走线必须等长，信号才能同时到达。',f:[['层数','约 10–14 层']]},
+ die:{t:'GPU 芯片',b:'整块卡的大脑。指甲盖大小的硅片上集成了数百亿个晶体管，绝大部分面积是成百上千个并行计算单元。点按钮继续放大。',f:[['晶体管','约 450–920 亿'],['面积','约 300–750 mm²'],['制程','4–5 nm 级']],zoom:'chip'},
+ vram:{t:'显存 GDDR6 / GDDR7',b:'围在 GPU 四周的 8–12 颗芯片。每颗通过 32 位通道直连 GPU，合起来是 256–512 位宽的“高速公路”。离得近，是为了信号又快又稳。',f:[['总带宽','约 0.5–1.8 TB/s'],['每针速率','约 20–30 Gbps'],['单颗容量','2–3 GB']]},
+ vrm:{t:'供电模组 VRM',b:'把 12 V 降到 1 V 左右的核心电压。十几相电路轮流工作，像多台水泵接力，能瞬间提供数百安培的电流。',f:[['核心电压','约 0.7–1.1 V'],['峰值电流','300 A 以上']]},
+ power:{t:'12V-2x6 供电接口',b:'显卡的主电源入口，一根线最多可以输送 600 W。',f:[['额定','最高 600 W']]},
+ pcie:{t:'PCIe 金手指',b:'插进主板的那一排触点。命令、上传的资源、完成信号都从这里进出。它比显存慢一个数量级，所以游戏会尽量把资源一次性放进显存。',f:[['PCIe 4.0 ×16','约 32 GB/s 单向'],['PCIe 5.0 ×16','约 64 GB/s 单向']]},
+ out:{t:'显示输出接口',b:'DisplayPort 与 HDMI。显示引擎生成的像素流从这里送往显示器。',f:[['典型','3×DP + 1×HDMI']]},
+ bios:{t:'显卡固件 VBIOS',b:'开机时告诉电脑“我是哪块卡”，并存着频率、电压表和风扇曲线。',f:[]},
+ cooler:{t:'散热器',b:'均热板贴住芯片，热管把热量带到鳍片，风扇再把热风吹走。没有它，GPU 几秒内就会过热降频。点“拆掉散热器”看下面。',f:[['核心温度','通常 60–85 °C'],['热功耗','数百瓦']]},
+ host:{t:'PCIe 主机接口',b:'芯片的大门。接收 CPU 的“门铃”信号，再用 DMA 从系统内存里搬取命令和数据。',f:[]},
+ cp:{t:'命令处理器 / 工作分配器',b:'GPU 的“调度室”。它逐条读取命令缓冲区：设置状态、启动绘制或计算，再把成千上万个线程打包成线程块，派给空闲的 SM。',f:[['也叫','GigaThread 引擎（NVIDIA）'],['角色','控制流的起点']]},
+ copy:{t:'复制引擎',b:'专门搬数据的 DMA 单元，可以一边让 SM 计算，一边上传下一批纹理。',f:[]},
+ video:{t:'视频编解码',b:'固定功能电路，专门压缩和解压 H.264、HEVC、AV1 视频。录屏、直播几乎不占用计算单元。',f:[]},
+ gpc:{t:'图形处理簇 GPC',b:'芯片被分成几个“街区”。每个街区有自己的光栅化引擎和一组 SM，可以独立处理一块屏幕区域的三角形。',f:[['每个 GPC','约 8–16 个 SM（图中画 8 个）'],['整颗芯片','约 6–12 个 GPC']]},
+ sm:{t:'流多处理器 SM',b:'GPU 真正干活的地方。整颗芯片有几十到一百多个 SM，AMD 称之为计算单元 CU。点按钮放大看看里面。',f:[['每个 SM','128 个 FP32 单元'],['常驻线程','最多约 1500–2000 个']],zoom:'sm'},
+ l2:{t:'L2 缓存与交叉开关',b:'所有 SM 共享的大缓存。纵横交错的交叉开关让任何一个 SM 都能访问任何一块显存，常用数据留在片上，不必每次都去显存。',f:[['容量','约 32–96 MB'],['带宽','数 TB/s']]},
+ mc:{t:'显存控制器',b:'每个控制器管理一到两颗显存颗粒：把零散的读写请求排队、合并，并定时刷新 DRAM。',f:[['每个通道','32 位']]},
+ disp:{t:'显示引擎',b:'按显示器的节奏从帧缓冲读出像素，做缩放、色彩处理，然后编码成 DP/HDMI 信号。',f:[]},
+ rop:{t:'光栅输出单元 ROP',b:'像素着色完成后，ROP 负责深度测试、颜色混合并写入帧缓冲。',f:[]},
+ icache:{t:'L1 指令缓存',b:'存放着色器程序的机器指令，四个处理块共用。',f:[]},
+ sched:{t:'线程束调度器',b:'每个时钟周期，从自己管理的十几个线程束（warp，每个 32 线程）里挑一个已就绪的，发出一条指令。等数据的线程束先放一边。下文“并行计算”一节可以亲手试试。',f:[['每 SM 常驻','约 48–64 个 warp'],['每周期','发射 1 条指令']]},
+ dispatch:{t:'分派单元',b:'把调度器选中的指令送到对应的执行单元：普通算术给 CUDA 核心，矩阵运算给张量核心，读写内存给 LD/ST。',f:[]},
+ rf:{t:'寄存器堆',b:'每个处理块 64 KB，每个线程都有自己的一组寄存器。因为所有线程的状态一直留在这里，切换线程束不需要保存和恢复，是零开销的。这正是 GPU 能藏住内存延迟的关键。',f:[['每 SM','256 KB'],['每线程','最多 255 个寄存器']]},
+ cores:{t:'CUDA 核心（FP32/INT32 单元）',b:'32 条车道排成一排。同一个线程束的 32 个线程在同一时刻执行同一条指令，但处理不同的数据，这叫 SIMT（单指令多线程）。图中一排同时亮起，就是一条指令在 32 个线程上执行。',f:[['每 SM','128 个'],['每单元每周期','1 次乘加（2 FLOP）']]},
+ tensor:{t:'张量核心',b:'一条指令完成一小块矩阵乘加（例如 16×8×16），专为 AI 设计，也用于 DLSS 一类的画面超分辨率。',f:[['精度','FP16 / BF16 / FP8 / FP4 等']]},
+ sfu:{t:'特殊函数单元 SFU',b:'快速近似计算 sin、cos、倒数、平方根、指数，光照计算里经常用到。',f:[]},
+ ldst:{t:'存取单元 LD/ST',b:'为 32 个线程计算内存地址，向 L1 发出读写请求。如果 32 个地址相邻，会合并成一次大访问，这叫访存合并。',f:[]},
+ l1:{t:'L1 数据缓存 / 共享内存',b:'约 128–256 KB，可以按需划分：一部分做缓存，一部分做“共享内存”，同一线程块的线程在这里交换数据，比访问显存快一个数量级以上。矩阵乘法的分块算法就靠它。',f:[['访问延迟','约 30 个时钟'],['显存延迟','约 400–600 个时钟']]},
+ tex:{t:'纹理单元',b:'为贴图采样：一次取 4 个相邻纹素并做双线性过滤，还负责各向异性过滤与纹理解压。',f:[['每 SM','4 个']]},
+ rt:{t:'光线追踪核心 RT Core',b:'硬件加速“光线与包围盒层级（BVH）”、“光线与三角形”的求交测试，让实时光追成为可能。',f:[]},
+ l2link:{t:'通往 L2 缓存',b:'L1 未命中的请求从这里离开 SM，经过交叉开关到达 L2，再不命中才去显存。',f:[]}
+};
+
+/* ============ levels ============ */
+const LV={};
+LV.system={name:'整机',intro:{t:'整机：CPU 指挥，GPU 干活',b:'显卡插在主板的 PCIe ×16 插槽上。CPU 决定画什么、写成命令；显卡通过 PCIe 读取命令和资源，算出像素后直接送给显示器。注意粉色的命令其实很少，青色的数据才是大头。',f:[['PCIe 5.0 ×16','约 64 GB/s'],['显存带宽','约 1 TB/s']]},
+ comps:[
+  {id:'ssd',x:40,y:50,w:180,h:100,label:'固态硬盘',sub:'SSD',deco:c=>R(c.x+20,c.y+52,140,26,'fill="#0b1e33" rx="3"')+[0,1,2].map(i=>R(c.x+30+i*44,c.y+57,34,16,'fill="#28507a"')).join('')},
+  {id:'ram',x:40,y:200,w:180,h:160,label:'系统内存',sub:'DDR5',ly:30,deco:c=>[0,1,2,3].map(i=>R(c.x+22+i*36,c.y+58,24,90,'fill="#1d6b4f" rx="2"')+[0,1,2,3].map(j=>R(c.x+26+i*36,c.y+66+j*20,16,12,'fill="#0b1e33"')).join('')).join('')},
+  {id:'cpu',x:300,y:170,w:190,h:190,label:'CPU',sub:'处理器',ly:30,deco:c=>R(c.x+45,c.y+60,100,100,'fill="#9fb3c7" rx="6"')+R(c.x+65,c.y+80,60,60,'fill="#c9d6e3" rx="3"')},
+  {id:'gpu',x:545,y:150,w:270,h:260,label:'显卡',sub:'点击，然后放大',zoom:'card',ly:32,deco:c=>R(c.x+18,c.y+60,234,150,'fill="#1a2d42" rx="10" stroke="#3b6a96"')+fanSVG(c.x+80,c.y+135,52)+fanSVG(c.x+190,c.y+135,52)+R(c.x+60,c.y+c.h-22,150,14,'fill="#d4a84a" rx="2"')},
+  {id:'monitor',x:850,y:170,w:130,h:200,label:'显示器',ly:28,deco:c=>R(c.x+10,c.y+42,110,80,'fill="url(#scr)" rx="3"')+`<path d="M${c.x+38} ${c.y+105} L${c.x+65} ${c.y+58} L${c.x+95} ${c.y+108} Z" fill="#ff5c8a" opacity=".85"/>`+R(c.x+58,c.y+122,14,40,'fill="#3b6a96"')+R(c.x+35,c.y+160,60,8,'fill="#3b6a96" rx="3"')},
+  {id:'psu',x:40,y:440,w:180,h:120,label:'电源',sub:'PSU',ly:26,deco:c=>fanSVG(c.x+120,c.y+72,34)}
+ ],
+ flows:[
+  {p:[[130,150],[130,200]],t:'data',l:'读取资源',lx:140,ly:180,la:'start',e:['ssd','ram']},
+  {p:[[220,255],[300,255]],t:'data',l:'读写',lx:260,ly:245,e:['ram','cpu'],bi:1},
+  {p:[[490,215],[545,215]],t:'ctrl',l:'命令',lx:517,ly:204,e:['cpu','gpu']},
+  {p:[[545,250],[490,250]],t:'ctrl',l:'中断',lx:517,ly:272,e:['cpu','gpu'],n:1},
+  {p:[[130,360],[130,395],[510,395],[510,330],[545,330]],t:'data',l:'PCIe DMA：顶点、纹理、命令缓冲区',lx:320,ly:385,e:['ram','gpu']},
+  {p:[[815,280],[850,280]],t:'data',l:'像素',lx:833,ly:270,e:['gpu','monitor'],n:2},
+  {p:[[220,520],[680,520],[680,410]],t:'pow',l:'12 V 供电',lx:450,ly:510,e:['psu','gpu']},
+  {p:[[220,480],[395,480],[395,360]],t:'pow',l:'',e:['psu','cpu'],n:2},
+  {p:[[680,150],[680,40]],t:'heat',l:'热量 约 300 W',lx:692,ly:80,la:'start',e:['gpu']},
+  {p:[[395,170],[395,80]],t:'heat',l:'',e:['cpu'],n:2}
+ ]};
+
+const vchips=[];
+[[410,118],[462,118],[514,118],[566,118],[410,432],[462,432],[514,432],[566,432],[322,215],[322,305],[642,215],[642,305]].forEach((p,i)=>vchips.push({id:'vram'+i,g:'vram',x:p[0],y:p[1],w:44,h:46,nolbl:1,cls:'vchip',deco:c=>T(c.x+22,c.y+28,'GDDR','tiny')}));
+LV.card={name:'显卡',intro:{t:'显卡板卡：一台独立的小电脑',b:'这是拆掉散热器后的样子。正中是 GPU 芯片，四周一圈是显存颗粒，右侧是供电模组，底部金手指插进主板。数据在芯片与显存之间来回奔流，速度是 PCIe 的二三十倍。',f:[['显存位宽','12 × 32 = 384 位'],['芯片↔显存','约 1 TB/s'],['芯片↔主板','约 32–64 GB/s']]},
+ comps:[
+  {id:'pcb',x:60,y:90,w:880,h:400,label:'',nolbl:1,cls:'pcb',deco:c=>T(c.x+16,c.y+28,'PCB 电路板','sub','start')},
+  {id:'out',x:22,y:110,w:38,h:200,label:'',nolbl:1,deco:c=>[0,1,2,3].map(i=>R(c.x+8,c.y+16+i*46,22,30,'fill="#0b1e33" rx="2"')).join('')+`<text x="${c.x+19}" y="${c.y+225}" class="sub" text-anchor="middle">输出</text>`},
+  {id:'pcie',x:300,y:490,w:440,h:30,label:'',nolbl:1,deco:c=>{let s='';for(let i=0;i<40;i++)s+=R(c.x+6+i*10.8,c.y+4,7,22,'fill="#d4a84a"');return s+T(c.x+c.w/2,c.y+48,'PCIe ×16 金手指','sub')}},
+  {id:'power',x:770,y:66,w:90,h:28,label:'',nolbl:1,deco:c=>{let s='';for(let i=0;i<6;i++)s+=R(c.x+6+i*13.5,c.y+6,9,16,'fill="#0b1e33"');return s+T(c.x+c.w/2,c.y-8,'12V-2x6','sub')}},
+  {id:'vrm',x:740,y:130,w:180,h:260,label:'供电模组',sub:'VRM 16 相',ly:28,deco:c=>{let s='';for(let r=0;r<4;r++)for(let k=0;k<4;k++){s+=R(c.x+18+k*38,c.y+58+r*48,26,20,'fill="#5a6b7c" rx="2"')+R(c.x+20+k*38,c.y+80+r*48,22,16,'fill="#0b1e33"')}return s}},
+  {id:'bios',x:120,y:410,w:110,h:50,label:'VBIOS',ly:31},
+  {id:'die',x:400,y:190,w:210,h:210,label:'',nolbl:1,zoom:'chip',deco:c=>R(c.x+35,c.y+35,140,140,'fill="url(#silicon)" rx="4"')+T(c.x+105,c.y+100,'GPU','lbl')+T(c.x+105,c.y+122,'芯片','sub')},
+  ...vchips
+ ],
+ flows:[
+  {p:[[470,490],[470,400]],t:'data',l:'DMA 数据',lx:462,ly:470,la:'end',e:['pcie','die'],n:2},
+  {p:[[540,490],[540,400]],t:'ctrl',l:'命令',lx:548,ly:470,la:'start',e:['pcie','die'],n:2},
+  ...vchips.map((v,i)=>{const cx=v.x+22,cy=v.y+23;let a,b;if(i<4){a=[cx,v.y+46];b=[cx,190]}else if(i<8){a=[cx,v.y];b=[cx,400]}else if(i<10){a=[v.x+44,cy];b=[400,cy]}else{a=[v.x,cy];b=[610,cy]}return {p:[a,b],t:'data',l:i==0?'每颗 32 位通道':'',lx:cx-30,ly:110,la:'end',e:['vram','die','vram'+i],bi:1,n:2}}),
+  {p:[[815,94],[815,130]],t:'pow',l:'',e:['power','vrm'],n:2},
+  {p:[[740,285],[610,285]],t:'pow',l:'约 1 V 大电流',lx:675,ly:296,e:['vrm','die']},
+  {p:[[700,490],[700,450],[820,450],[820,390]],t:'pow',l:'插槽 75 W',lx:760,ly:470,e:['pcie','vrm'],n:2},
+  {p:[[400,205],[290,205],[290,160],[60,160]],t:'data',l:'像素流',lx:180,ly:150,e:['die','out']},
+  {p:[[505,190],[505,20]],t:'heat',l:'热量上升到散热器',lx:515,ly:40,la:'start',e:['die','cooler']}
+ ]};
+LV.card.coolerComp={id:'cooler',x:50,y:80,w:900,h:420,label:'散热器',sub:'均热板 · 热管 · 鳍片 · 3 个风扇',ly:40,deco:c=>{let s=R(c.x+10,c.y+60,c.w-20,c.h-80,'fill="#15283d" rx="18" stroke="#3b6a96"');for(let i=0;i<60;i++)s+=R(c.x+30+i*14,c.y+70,3,c.h-100,'fill="#20405f"');return s+fanSVG(c.x+190,c.y+240,120)+fanSVG(c.x+450,c.y+240,120)+fanSVG(c.x+710,c.y+240,120)}};
+
+const chipComps=[
+  {id:'host',x:165,y:52,w:205,h:42,label:'PCIe 主机接口',ly:27},
+  {id:'cp',x:385,y:52,w:240,h:42,label:'命令处理器 · 工作分配',ly:27},
+  {id:'copy',x:640,y:52,w:90,h:42,label:'复制引擎',ly:27},
+  {id:'video',x:745,y:52,w:90,h:42,label:'视频编解码',ly:27},
+  {id:'l2',x:215,y:270,w:570,h:80,label:'L2 缓存 + 交叉开关',sub:'所有 SM 共享',ly:36}
+];
+const gpcX=[215,410,605],gpcY=[110,365];
+gpcY.forEach((y,r)=>gpcX.forEach((x,cI)=>{const gi=r*3+cI;chipComps.push({id:'gpc'+gi,g:'gpc',x,y,w:180,h:145,label:'',nolbl:1,deco:c=>T(c.x+10,c.y+20,'GPC '+gi,'sub','start')+R(c.x+90,c.y+8,80,16,'fill="#28507a" rx="3"')+T(c.x+130,c.y+20,'光栅引擎','tiny')});
+  for(let k=0;k<8;k++){const sx=x+10+(k%4)*41,sy=y+32+Math.floor(k/4)*55;chipComps.push({id:`sm${gi}_${k}`,g:'sm',x:sx,y:sy,w:37,h:49,nolbl:1,cls:'smt',zoom:'sm',deco:c=>{let s='';for(let q=0;q<4;q++)for(let w=0;w<3;w++)s+=R(c.x+5+w*10,c.y+17+q*7,7,4,'class="core"');return s+T(c.x+18.5,c.y+13,'SM','tiny')}})}
+}));
+['L','R'].forEach((side,si)=>[0,1,2].forEach(k=>{const x=si?800:160,y=110+k*140;chipComps.push({id:`mc${side}${k}`,g:'mc',x,y,w:40,h:125,label:'',nolbl:1,deco:c=>`<text x="${c.x+20}" y="${c.y+62}" class="tiny" text-anchor="middle" transform="rotate(-90 ${c.x+20} ${c.y+62})">显存控制器</text>`});chipComps.push({id:`gd${side}${k}`,g:'vram',x:si?895:45,y:y+30,w:60,h:66,nolbl:1,cls:'vchip',deco:c=>T(c.x+30,c.y+38,'GDDR','tiny')})}));
+chipComps.push({id:'disp',x:215,y:518,w:180,h:34,label:'显示引擎',ly:23},{id:'rop',x:605,y:518,w:180,h:34,label:'ROP 光栅输出',ly:23});
+const chipFlows=[
+  {p:[[370,73],[385,73]],t:'ctrl',l:'',e:['host','cp'],n:1},
+  {p:[[267,94],[267,103],[207,103],[207,310],[215,310]],t:'data',l:'DMA',lx:203,ly:230,la:'end',e:['host','l2'],n:2},
+  ...gpcX.map((x,i)=>({p:[[505,94],[505,102],[x+90,102],[x+90,110]],t:'ctrl',l:i==0?'派发线程块':'',lx:300,ly:100,e:['cp','gpc'+i,'gpc'],n:2})),
+  ...gpcX.map((x,i)=>({p:[[600,94],[600,104],[597.5,104],[597.5,358],[x+90,358],[x+90,365]],t:'ctrl',l:'',e:['cp','gpc'+(i+3),'gpc'],n:1})),
+  ...gpcX.map((x,i)=>({p:[[x+60,255],[x+60,270]],t:'data',l:'',e:['gpc'+i,'l2','gpc','sm'],bi:1,n:1})),
+  ...gpcX.map((x,i)=>({p:[[x+60,365],[x+60,350]],t:'data',l:'',e:['gpc'+(i+3),'l2','gpc','sm'],bi:1,n:1})),
+  {p:[[215,330],[200,330]],t:'data',l:'',e:['l2','mc'],bi:1,n:1},{p:[[785,330],[800,330]],t:'data',l:'',e:['l2','mc'],bi:1,n:1},
+  ...[0,1,2].flatMap(k=>[{p:[[160,172+k*140],[105,172+k*140]],t:'data',l:k==0?'显存':'',lx:132,ly:160,e:['mc','vram'],bi:1,n:2},{p:[[840,172+k*140],[895,172+k*140]],t:'data',l:'',e:['mc','vram'],bi:1,n:2}]),
+  {p:[[402,350],[402,535],[395,535]],t:'data',l:'读帧缓冲',lx:410,ly:546,la:'start',e:['l2','disp'],n:2},
+  {p:[[215,535],[60,535],[60,585]],t:'data',l:'到显示接口',lx:70,ly:580,la:'start',e:['disp'],n:2},
+  {p:[[695,510],[695,518]],t:'data',l:'',e:['rop','gpc'],n:1},
+  {p:[[597.5,535],[605,535]],t:'data',l:'',e:['rop'],n:1}
+];
+LV.chip={name:'GPU 芯片',intro:{t:'GPU 芯片俯视图',b:'芯片被分成 6 个图形处理簇（GPC），每个里有一排流多处理器（SM）。中间的 L2 缓存把它们和四周的显存控制器连在一起。顶部的命令处理器把工作拆开派下去，这是粉色控制流的源头。',f:[['图中 SM','48 个（真实芯片可达 140 多个）'],['FP32 单元','48 × 128 = 6144']]},comps:chipComps,flows:chipFlows,bg:`<rect x="145" y="40" width="710" height="525" rx="10" fill="#0e2b49" stroke="#5a86b3" stroke-width="2"/><text x="845" y="30" class="sub" text-anchor="end">硅片（示意布局）</text>`};
+
+const smComps=[{id:'icache',x:60,y:44,w:880,h:34,label:'L1 指令缓存',ly:23}];
+const smFlows=[];
+for(let i=0;i<4;i++){const x=60+i*225;
+  smComps.push({id:'blk'+i,g:'sched',x,y:88,w:210,h:330,nolbl:1,cls:'blk',deco:c=>T(c.x+8,c.y-3,'','tiny','start')},
+   {id:'sched'+i,g:'sched',x:x+8,y:96,w:194,h:32,label:'线程束调度器',ly:22},
+   {id:'disp'+i,g:'dispatch',x:x+8,y:134,w:194,h:24,label:'分派单元',ly:17},
+   {id:'rf'+i,g:'rf',x:x+8,y:164,w:194,h:40,label:'寄存器堆 64 KB',ly:26},
+   {id:'cores'+i,g:'cores',x:x+8,y:226,w:194,h:94,nolbl:1,deco:c=>{let s=`<text id="wop${i}" x="${c.x+97}" y="${c.y-6}" class="tiny" text-anchor="middle"></text>`;for(let r=0;r<4;r++)for(let k=0;k<8;k++)s+=R(c.x+6+k*23.5,c.y+8+r*21,20,16,`class="core c${i}" rx="2"`);return s}},
+   {id:'tensor'+i,g:'tensor',x:x+8,y:326,w:194,h:36,label:'张量核心',ly:24},
+   {id:'sfu'+i,g:'sfu',x:x+8,y:368,w:92,h:40,label:'SFU',ly:26},
+   {id:'ldst'+i,g:'ldst',x:x+110,y:368,w:92,h:40,label:'LD/ST',ly:26});
+  smFlows.push({p:[[x+105,78],[x+105,96]],t:'ctrl',l:i==0?'取指令':'',lx:x+112,ly:90,la:'start',e:['icache','sched'+i,'sched'],n:1},
+   {p:[[x+20,128],[x+20,226]],t:'ctrl',l:'',e:['sched'+i,'sched','dispatch','cores'+i,'cores'],n:2},
+   {p:[[x+190,204],[x+190,226]],t:'data',l:'',e:['rf'+i,'rf','cores'+i,'cores'],bi:1,n:1},
+   {p:[[x+156,408],[x+156,436]],t:'data',l:'',e:['ldst'+i,'ldst','l1'],bi:1,n:1});
+}
+smComps.push({id:'l1',x:60,y:436,w:600,h:50,label:'L1 数据缓存 / 共享内存',sub:'',ly:31},{id:'tex',x:675,y:436,w:265,h:50,label:'纹理单元 ×4',ly:31},{id:'rt',x:60,y:500,w:340,h:50,label:'RT 光线追踪核心',ly:31},{id:'l2link',x:675,y:500,w:265,h:50,label:'→ 通往 L2 缓存',ly:31});
+smFlows.push({p:[[630,486],[630,525],[675,525]],t:'data',l:'',e:['l1','l2link'],bi:1,n:2},{p:[[675,461],[660,461]],t:'data',l:'',e:['tex','l1'],bi:1,n:1},{p:[[230,500],[230,486]],t:'data',l:'',e:['rt','l1'],bi:1,n:1});
+LV.sm={name:'流多处理器 SM',intro:{t:'流多处理器 SM：真正干活的地方',b:'一个 SM 分成 4 个处理块，每块有自己的调度器和 32 条运算车道。看那一排排同时亮起的格子：每亮一次，就是一条指令被 32 个线程同时执行。上方小字显示当前是哪个线程束在执行什么指令。',f:[['每 SM 运算车道','4 × 32 = 128'],['每周期','最多 4 条指令 × 32 线程']]},comps:smComps,flows:smFlows,bg:`<rect x="40" y="30" width="920" height="540" rx="12" fill="#0e2b49" stroke="#5a86b3" stroke-width="2"/><text x="950" y="24" class="sub" text-anchor="end">一个 SM（示意）</text>`};
+
+const ORDER=['system','card','chip','sm'];
+const st={lv:'system',sel:null,cooler:false,speed:1,pk:[]};
+const svg=$('#stage');
+const DEFS=`<defs><linearGradient id="scr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b4f86"/><stop offset="1" stop-color="#8fd3ff"/></linearGradient><linearGradient id="silicon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9d6e3"/><stop offset=".5" stop-color="#7d93a9"/><stop offset="1" stop-color="#b6c6d6"/></linearGradient><pattern id="trace" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M0 12h10l4-4h10M12 24v-6" stroke="#1d5a48" stroke-width="1.2" fill="none"/></pattern></defs>`;
+
+function comps(){const L=LV[st.lv];let c=L.comps.slice();if(st.lv==='card'&&st.cooler)c.push(L.coolerComp);return c}
+function flows(){const L=LV[st.lv];return L.flows.filter(f=>!(st.lv==='card'&&!st.cooler&&f.t==='heat'&&false))}
+function compSVG(c){const g=c.g||c.id;const cls=['comp',c.zoom?'zoomable':'',c.cls||''].join(' ');
+  let fill='';if(c.cls==='pcb')fill='style="fill:#0f3a31"';else if(c.cls==='vchip')fill='style="fill:#0b1622"';else if(c.cls==='smt')fill='style="fill:#173f66"';else if(c.cls==='blk')fill='style="fill:#0f3152"';
+  let s=`<g class="${cls}" data-id="${c.id}" data-g="${g}"><rect class="box" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="${c.cls==='smt'?4:8}" ${fill}/>`;
+  if(c.cls==='pcb')s+=R(c.x,c.y,c.w,c.h,'fill="url(#trace)" rx="8" pointer-events="none"');
+  if(c.deco)s+=c.deco(c);
+  if(!c.nolbl&&c.label){const ly=c.ly!=null?c.y+c.ly:c.y+c.h/2+(c.sub?-2:6);s+=T(c.x+c.w/2,ly,c.label);if(c.sub)s+=T(c.x+c.w/2,ly+20,c.sub,'sub')}
+  if(c.zoom&&c.cls!=='smt')s+=`<text x="${c.x+c.w-10}" y="${c.y+20}" class="badge" text-anchor="end">放大 ⊕</text>`;
+  return s+'</g>'}
+function render(){const L=LV[st.lv];const fs=flows();
+  let low='',top='',lbl='';
+  fs.forEach((f,i)=>{const d='M'+f.p.map(p=>p.join(' ')).join(' L');const path=`<path id="fp${i}" class="flow t-${f.t}" d="${d}" data-i="${i}"/>`;if(f.t==='heat')top+=path;else low+=path;
+    if(f.l)lbl+=`<text x="${f.lx}" y="${f.ly}" class="flbl t-${f.t}" data-i="${i}" text-anchor="${f.la||'middle'}">${f.l}</text>`});
+  const cs=comps(),under=c=>c.cls==='pcb'||c.cls==='blk';svg.innerHTML=DEFS+(L.bg||'')+cs.filter(under).map(compSVG).join('')+low+'<g id="pkLow"></g>'+cs.filter(c=>!under(c)).map(compSVG).join('')+top+'<g id="pkTop"></g>'+lbl;svg.classList.toggle('cooler',st.lv==='card'&&st.cooler);
+  st.pk=[];const lowG=svg.querySelector('#pkLow'),topG=svg.querySelector('#pkTop');
+  fs.forEach((f,i)=>{const path=svg.querySelector('#fp'+i);const len=path.getTotalLength();const n=f.n||3;
+    for(let k=0;k<n;k++){const el=document.createElementNS('http://www.w3.org/2000/svg','circle');el.setAttribute('r',f.t==='ctrl'?5.5:f.t==='heat'?6:4.5);el.setAttribute('class','pk t-'+f.t);el.dataset.i=i;(f.t==='heat'?topG:lowG).appendChild(el);
+      st.pk.push({el,path,len,off:k/n,rev:f.bi&&k%2===1,f})}});
+  svg.classList.remove('lv-in');void svg.getBoundingClientRect();svg.classList.add('lv-in');
+  $('#cooler').hidden=st.lv!=='card';$('#cooler').textContent=st.cooler?'拆掉散热器':'装回散热器';
+  ladder();applySel();applyToggles();if(reduce){st.pk.forEach(p=>{const pt=p.path.getPointAtLength(p.off*p.len);p.el.setAttribute('cx',pt.x);p.el.setAttribute('cy',pt.y)});if(st.lv==='sm')setTimeout(smTick,0)}}
+function ladder(){$('#ladder').innerHTML=ORDER.map((k,i)=>(i?'<span class="arrow">›</span>':'')+`<button data-lv="${k}" class="${k===st.lv?'on':''}"><b>${i+1}</b>${LV[k].name}</button>`).join('')}
+function infoHTML(g){const I=g?INFO[g]:LV[st.lv].intro;if(!I)return '';
+  let h=`<div class="tag">${g?'第 '+(ORDER.indexOf(st.lv)+1)+' 层 · '+LV[st.lv].name:'第 '+(ORDER.indexOf(st.lv)+1)+' 层概览'}</div><h3>${I.t}</h3><p>${I.b}</p>`;
+  if(I.f&&I.f.length)h+='<dl>'+I.f.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')+'</dl>';
+  if(g){const rel=flows().filter(f=>f.e.includes(g)||f.e.includes(st.sel));const seen=new Set();const items=[];
+    rel.forEach(f=>{const other=f.e.filter(x=>x!==g&&x!==st.sel&&INFO[x]).map(x=>INFO[x].t)[0];const key=f.t+other;if(seen.has(key))return;seen.add(key);items.push(`<li><span class="sw" style="background:var(--${f.t})"></span>${FL[f.t]}${f.bi?' ⇄ ':' · '}${other||'外部'}${f.l?'<span class="mute">（'+f.l+'）</span>':''}</li>`)});
+    if(items.length)h+='<div class="small mute">相关的流动</div><ul class="flows">'+items.join('')+'</ul>'}
+  else h+='<p class="small mute">提示：点击图中的部件看说明。</p>';
+  const z=g&&I.zoom;if(z)h+=`<button class="zoom" data-zoom="${z}">放大进入：${LV[z].name}</button>`;
+  else if(!g&&ORDER.indexOf(st.lv)<3){const nx=ORDER[ORDER.indexOf(st.lv)+1];h+=`<button class="zoom" data-zoom="${nx}">放大进入：${LV[nx].name}</button>`}
+  if(ORDER.indexOf(st.lv)>0)h+=`<button style="margin-top:8px;width:100%" data-zoom="${ORDER[ORDER.indexOf(st.lv)-1]}">返回上一层</button>`;
+  return h}
+function applySel(){svg.querySelectorAll('.comp').forEach(n=>n.classList.toggle('sel',!!st.sel&&(n.dataset.id===st.sel)));
+  const g=st.selG;svg.classList.toggle('focus',!!st.sel);
+  const fs=flows();svg.querySelectorAll('[data-i]').forEach(n=>{const f=fs[+n.dataset.i];n.classList.toggle('rel',!!st.sel&&!!f&&(f.e.includes(st.sel)||f.e.includes(g)))});
+  $('#info').innerHTML=infoHTML(st.sel?g:null)}
+function applyToggles(){['data','ctrl','pow','heat'].forEach(t=>svg.classList.toggle('no-'+t,!$('#f-'+t).checked))}
+function go(lv,keepScroll){if(!LV[lv])return;st.lv=lv;st.sel=null;st.selG=null;render();if(!keepScroll)$('#hw').scrollIntoView({behavior:reduce?'auto':'smooth'})}
+svg.addEventListener('click',e=>{const c=e.target.closest('.comp');if(!c){st.sel=null;st.selG=null;applySel();return}
+  if(st.sel===c.dataset.id&&c.classList.contains('zoomable')){const comp=comps().find(x=>x.id===c.dataset.id);go(comp.zoom,true);return}
+  st.sel=c.dataset.id;st.selG=c.dataset.g;applySel()});
+svg.addEventListener('dblclick',e=>{const c=e.target.closest('.zoomable');if(c){const comp=comps().find(x=>x.id===c.dataset.id);go(comp.zoom,true)}});
+$('#info').addEventListener('click',e=>{const b=e.target.closest('[data-zoom]');if(b)go(b.dataset.zoom,true)});
+$('#ladder').addEventListener('click',e=>{const b=e.target.closest('[data-lv]');if(b)go(b.dataset.lv,true)});
+['data','ctrl','pow','heat'].forEach(t=>$('#f-'+t).addEventListener('change',applyToggles));
+$('#spd').addEventListener('input',e=>st.speed=+e.target.value);
+$('#cooler').addEventListener('click',()=>{st.cooler=!st.cooler;st.sel=st.cooler?'cooler':null;st.selG=st.sel;render()});
+function fromHash(){const h=location.hash.slice(1);if(h.startsWith('hw-')){const lv=h.slice(3);if(LV[lv]){st.lv=lv;st.sel=null;render();$('#hw').scrollIntoView()}}}
+addEventListener('hashchange',fromHash);
+render();fromHash();
+
+/* SM core activity */
+const OPS=[['FFMA','fp'],['FADD','fp'],['FMUL','fp'],['IMAD','int'],['HMMA','tensor'],['MUFU.SIN','sfu'],['LDG','ldst'],['FFMA','fp']];
+let smT=0,warpN=[3,17,8,42];
+function smTick(){for(let i=0;i<4;i++){const op=OPS[Math.random()*OPS.length|0];warpN[i]=(warpN[i]+1+(Math.random()*5|0))%48;
+  const t=svg.querySelector('#wop'+i);if(!t)return;t.textContent=`warp ${warpN[i]} · ${op[0]} · 32 线程`;
+  const cores=svg.querySelectorAll('.core.c'+i);const active=op[1]==='fp'||op[1]==='int';const mask=Math.random()<.2?(Math.random()*32|0):32;
+  cores.forEach((n,k)=>{n.classList.toggle('on',active&&op[1]==='fp'&&k<mask);n.classList.toggle('on2',active&&op[1]==='int'&&k<mask)});
+  ['tensor','sfu','ldst'].forEach(u=>{const g=svg.querySelector(`[data-id="${u}${i}"]`);if(g)g.classList.toggle('unit-on',op[1]===u)})}}
+function chipTick(){svg.querySelectorAll('.smt .core').forEach(n=>n.classList.toggle('on',Math.random()<.55))}
+
+/* ============ software stack ============ */
+const LAYERS=[['z-user','用户态 · CPU',[['游戏 / 应用','游戏逻辑与场景'],['游戏引擎','剔除、排序、批处理'],['图形 API','Direct3D 12 · Vulkan'],['用户态驱动 UMD','翻译成命令包']]],
+ ['z-kern','操作系统内核 · CPU',[['GPU 调度器','WDDM · Linux DRM'],['内核态驱动 KMD','管理显存与队列']]],
+ ['z-bus','总线',[['PCIe ×16','DMA 与门铃']]],
+ ['z-gpu','GPU',[['命令处理器','解析与派发'],['SM 着色器阵列','成千上万个线程'],['显示引擎 → 显示器','扫描输出']]]];
+const API_CMDS=[['vkCmdBindPipeline(cube_pso)','SET_PIPELINE','0xC0021000'],['vkCmdBindVertexBuffers(vb)','SET_VB_ADDR','0x0000A3F0'],['vkCmdPushConstants(MVP 矩阵)','LOAD_CONST ×16','0xC0104400'],['vkCmdDraw(36, 1, 0, 0)','DRAW_AUTO 36','0xC0002D00']];
+const SW=[
+ {L:0,t:'游戏决定这一帧画什么',x:'每一帧，游戏先在 CPU 上推进物理、AI 和动画，然后列出这一帧所有可见物体。我们跟踪其中一个：一个旋转的立方体。',c:'<span class="c">// 游戏主循环（每秒 60 次以上）</span>\nupdatePhysics(dt);\nupdateAnimation(dt);\n<span class="k">for</span> (obj : scene.visible())\n    renderer.submit(obj);   <span class="c">// 立方体也在其中</span>'},
+ {L:1,t:'引擎剔除、排序、打包',x:'引擎丢掉镜头外的物体（视锥剔除），按材质排序以减少状态切换，然后把立方体变成一次“绘制调用”（draw call）：用哪套着色器、哪些顶点、什么变换矩阵。',c:'<span class="k">if</span> (!frustum.intersects(cube.bounds)) <span class="k">return</span>;\nmvp = proj * view * cube.model;  <span class="c">// 4×4 矩阵</span>\nqueue.push({ pso: cube_pso, vb: cube_vb,\n             count: <span class="n">36</span>, mvp });'},
+ {L:2,t:'调用图形 API',x:'引擎调用 Vulkan 或 Direct3D 12。这些函数并不会马上让显卡动起来，它们只是往一个“命令缓冲区”里追加记录，像在写购物清单。',c:'vkCmdBindPipeline(cmd, GRAPHICS, cube_pso);\nvkCmdBindVertexBuffers(cmd, <span class="n">0</span>, <span class="n">1</span>, &amp;cube_vb, &amp;off);\nvkCmdPushConstants(cmd, layout, VERTEX, <span class="n">0</span>, <span class="n">64</span>, &amp;mvp);\nvkCmdDraw(cmd, <span class="n">36</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>);  <span class="c">// 12 个三角形</span>',cmds:1},
+ {L:3,t:'着色器早已编译好',x:'着色器是跑在 GPU 上的小程序。开发者用 HLSL/GLSL 写好，先编译成中间格式（DXIL 或 SPIR-V），驱动在加载时再把它编译成这块 GPU 自己的机器指令。所以“管线状态对象”通常在游戏加载时就建好了。',c:'<span class="c">// HLSL 顶点着色器</span>\nfloat4 main(float3 pos : POSITION) : SV_Position\n{ <span class="k">return</span> mul(MVP, float4(pos, <span class="n">1</span>)); }\n\n<span class="c">// 驱动编译出的 GPU 指令（示意）</span>\nLDC   R4, c[0x0][0x0]\nFFMA  R0, R1, R4, R8\nFFMA  R0, R2, R5, R0\nFFMA  R0, R3, R6, R0',cmds:1},
+ {L:3,t:'翻译成 GPU 命令包',x:'用户态驱动检查状态是否合法，然后把每个 API 调用翻译成这块显卡专有的二进制“命令包”，写进系统内存里的命令缓冲区。不同厂商、不同代的显卡，命令格式都不一样，这正是驱动存在的原因。',c:'<span class="c">// 命令缓冲区里的真实内容只是一串数字</span>\n<span class="n">C0021000</span> 00000007          <span class="c">// SET_PIPELINE</span>\n<span class="n">0000A3F0</span> 00000002 1F400000 <span class="c">// 顶点缓冲地址</span>\n<span class="n">C0104400</span> 3F800000 ...      <span class="c">// 16 个浮点常量</span>\n<span class="n">C0002D00</span> 00000024          <span class="c">// DRAW 36 顶点</span>',cmds:2},
+ {L:4,t:'提交到 GPU 队列',x:'一帧的命令录完后，游戏调用 vkQueueSubmit。操作系统的 GPU 调度器把它排进队列：桌面合成、浏览器、视频播放器也在用同一块 GPU，需要它来分时安排。',c:'vkEndCommandBuffer(cmd);\nVkSubmitInfo si = { .pCommandBuffers = &amp;cmd, ... };\nvkQueueSubmit(graphicsQueue, <span class="n">1</span>, &amp;si, frameFence);',cmds:2},
+ {L:5,t:'写环形缓冲区，按下门铃',x:'内核态驱动把“命令缓冲区在哪、有多长”写进一个环形缓冲区，然后通过 PCIe 往显卡的一个寄存器写一个数字，这叫“敲门铃”（doorbell）。整个过程 CPU 只写了几十个字节。',c:'ring[put] = { addr: <span class="n">0x1F4000000</span>, size: <span class="n">4096</span> };\nput = (put + <span class="n">1</span>) % RING_SIZE;\nmmio_write(GPU_DOORBELL, put);  <span class="c">// 叮咚</span>',cmds:2,ring:'put'},
+ {L:6,t:'GPU 自己来取',x:'GPU 收到门铃后，主机接口发起 DMA：直接从系统内存读取命令缓冲区，不需要 CPU 帮忙搬运。顶点和纹理早已在加载时被上传到显存。',c:'<span class="c">// 由 GPU 硬件完成，无需 CPU 参与</span>\nDMA read  sysmem[0x1F4000000 .. +4096]\n      →  GPU 命令 FIFO',cmds:2,ring:'put'},
+ {L:7,t:'命令处理器解析并派发',x:'命令处理器逐条执行：切换管线状态、设置顶点地址、载入常量；遇到 DRAW 就启动几何流水线，把 36 个顶点打包成一个线程束，交给某个空闲的 SM。环形缓冲区的读指针随之前进。',c:'SET_PIPELINE  → 配置着色器与光栅状态\nSET_VB_ADDR   → 顶点取址单元\nLOAD_CONST    → 常量缓存\nDRAW 36       → 生成 36 个顶点线程\n               → 分配给 SM 7 的 warp 12',cmds:2,ring:'get'},
+ {L:8,t:'成千上万个线程同时着色',x:'SM 先跑顶点着色器，算出 8 个角在屏幕上的位置；光栅化器把 12 个三角形切成像素；然后每个像素启动一个像素着色器线程，几万个线程以 32 个一组齐步执行。结果经 ROP 写进显存里的帧缓冲。',c:'顶点着色器 ×36 线程     → 屏幕坐标\n光栅化 12 个三角形      → 约 4 万个像素片元\n像素着色器 ×40000 线程  → 颜色\nROP 深度测试与写入      → 帧缓冲（显存）',cmds:2,ring:'get'},
+ {L:9,t:'帧完成，送上屏幕',x:'整帧画完后，GPU 发出“栅栏”信号（fence）告诉 CPU 这批命令已完成，交换链把这张帧缓冲翻转为“正在显示”。显示引擎在下一个垂直同步时，按行扫描把像素送往显示器。',c:'signal(frameFence)          <span class="c">// CPU 可回收命令缓冲区</span>\nvkQueuePresentKHR(queue, ...)\n<span class="c">// 显示引擎：每 1/60 秒从帧缓冲读一遍</span>',cmds:2,ring:'get'}
+];
+let swI=0,swTimer=null;
+const flatLayers=[];LAYERS.forEach(z=>z[2].forEach(l=>flatLayers.push(l)));
+$('#swstack').innerHTML=LAYERS.map((z,zi)=>`<div class="zone ${z[0]}"><div class="zone-h">${z[1]}</div>`+z[2].map(l=>{const idx=flatLayers.indexOf(l);return `<div class="layer" data-l="${idx}"><span class="dot"></span><span class="nm">${l[0]}</span><span class="ds">${l[1]}</span></div>`}).join('')+'</div>').join('');
+function drawRing(put,get){const n=8,cx=85,cy=85,r=58;let s='';
+  for(let i=0;i<n;i++){const a0=(i/n)*2*Math.PI-Math.PI/2,a1=((i+1)/n)*2*Math.PI-Math.PI/2-.06;const full=((i-get+n)%n)<((put-get+n)%n);
+    const p=(a,rr)=>[cx+Math.cos(a)*rr,cy+Math.sin(a)*rr];const [x0,y0]=p(a0,r),[x1,y1]=p(a1,r),[x2,y2]=p(a1,r-22),[x3,y3]=p(a0,r-22);
+    s+=`<path d="M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${r-22} ${r-22} 0 0 0 ${x3} ${y3} Z" fill="${full?'var(--ctrl)':'#0a2744'}" stroke="var(--line)"/>`}
+  const mark=(i,lab,col,rr)=>{const a=(i/n)*2*Math.PI-Math.PI/2+.05;return `<line x1="${cx+Math.cos(a)*(r-28)}" y1="${cy+Math.sin(a)*(r-28)}" x2="${cx+Math.cos(a)*(r+6)}" y2="${cy+Math.sin(a)*(r+6)}" stroke="${col}" stroke-width="3"/><text x="${cx+Math.cos(a)*rr}" y="${cy+Math.sin(a)*rr+4}" font-size="12" fill="${col}" text-anchor="middle">${lab}</text>`};
+  s+=mark(put,'写','var(--pow)',r+18)+mark(get,'读','var(--data)',r-40);
+  $('#ring').innerHTML=s;$('#ring-txt').textContent=`CPU 写到第 ${put} 格，GPU 读到第 ${get} 格`}
+function swRender(){const s=SW[swI];
+  document.querySelectorAll('.layer').forEach(n=>{const l=+n.dataset.l;n.classList.toggle('cur',l===s.L);n.classList.toggle('done',l<s.L)});
+  $('#sw-title').textContent=s.t;$('#sw-text').textContent=s.x;$('#sw-code').innerHTML=s.c;
+  $('#sw-count').textContent=`第 ${swI+1} / ${SW.length} 步`;$('#sw-prog').style.width=((swI+1)/SW.length*100)+'%';
+  $('#sw-prev').disabled=swI===0;$('#sw-next').disabled=swI===SW.length-1;
+  const lv=s.cmds||0;$('#sw-cmds').innerHTML=lv?API_CMDS.map(c=>`<div class="cmd"><span>${lv>1?c[1]:c[0]}</span><span class="hx">${lv>1?c[2]:''}</span></div>`).join(''):'<div class="empty">还没有命令。API 调用开始后，这里会一条条出现。</div>';
+  const put=s.ring?4:3,get=s.ring==='get'?4:3;drawRing(put,get)}
+function swStep(d){swI=Math.max(0,Math.min(SW.length-1,swI+d));swRender()}
+$('#sw-prev').onclick=()=>{stopAuto();swStep(-1)};$('#sw-next').onclick=()=>{stopAuto();swStep(1)};
+$('#swstack').addEventListener('click',e=>{const n=e.target.closest('.layer');if(!n)return;const l=+n.dataset.l;const i=SW.findIndex(s=>s.L===l);if(i>=0){stopAuto();swI=i;swRender()}});
+function stopAuto(){clearInterval(swTimer);swTimer=null;$('#sw-auto').textContent='自动播放';$('#sw-auto').classList.remove('on')}
+$('#sw-auto').onclick=()=>{if(swTimer){stopAuto();return}if(swI===SW.length-1)swI=0;swRender();$('#sw-auto').textContent='停止';$('#sw-auto').classList.add('on');swTimer=setInterval(()=>{if(swI>=SW.length-1){stopAuto();return}swStep(1)},3200)};
+swRender();
+
+/* ============ software rasterizer ============ */
+const V=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
+const TRI=[[4,5,6],[4,6,7],[1,0,3],[1,3,2],[5,1,2],[5,2,6],[0,4,7],[0,7,3],[7,6,2],[7,2,3],[0,1,5],[0,5,4]];
+const EDGES=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+const VCOL=V.map(v=>[.25+.75*(v[0]+1)/2,.25+.75*(v[1]+1)/2,.35+.65*(v[2]+1)/2]);
+const TCOL=['#ff5c8a','#ff7aa0','#8fd3ff','#a9defd','#ffd166','#ffdd8a','#7be0a8','#9de9bf','#c3a6ff','#d4bfff','#ff8c42','#ffa86b'];
+const STAGES=[
+ {k:'vertex',n:'顶点着色',t:'1 顶点着色：把 3D 坐标变成屏幕坐标',x:'立方体只有 8 个角。每个角由一个线程执行顶点着色器：乘以 4×4 的“模型-视图-投影”矩阵，再除以深度（透视除法），近大远小就这样产生。右表是实时的计算结果。'},
+ {k:'assembly',n:'图元装配',t:'2 图元装配：连成三角形，丢掉背面',x:'每 3 个顶点组成一个三角形，共 12 个。按屏幕上顶点的绕行方向判断：顺时针的是朝向我们的正面（实线），逆时针的是背面（虚线），直接剔除，省下一半工作。'},
+ {k:'raster',n:'光栅化',t:'3 光栅化：判断哪些像素被三角形盖住',x:'对每个像素中心，用三条“边函数”测试它是否在三角形内：三个值同号就在里面。GPU 的光栅器每个时钟能测试很多像素，这里放慢逐行扫描给你看。每种颜色代表一个三角形。'},
+ {k:'fragment',n:'片元着色',t:'4 片元着色：给每个像素算颜色',x:'每个被覆盖的像素启动一个像素着色器线程。边函数的值顺便给出重心坐标 λ，用它把三个顶点的颜色混合，再乘以光照强度。这是 GPU 最忙的阶段，一帧 4K 画面有 800 多万个像素。'},
+ {k:'depth',n:'深度测试',t:'5 深度测试：近的挡住远的',x:'每个像素还记着一个深度值（Z 缓冲），越亮越近。新片元比已有的更远就被丢弃。关掉“背面剔除”和“深度测试”，看看后画的面怎样错误地盖住前面的面。'},
+ {k:'output',n:'输出合并',t:'6 输出合并：写入帧缓冲',x:'通过测试的颜色由 ROP 写进显存里的帧缓冲，必要时与已有颜色混合（透明效果）。整帧完成后，显示引擎把它送往显示器。调高分辨率，看锯齿怎样变细。'}
+];
+const P={stage:'fragment',ay:.7,ax:.5,GW:64,GH:40,scan:0,hold:0,hover:-1,drag:null,spin:true,cull:true,zt:true,stats:{}};
+const cv=$('#rc'),cx2=cv.getContext('2d');
+$('#pltabs').innerHTML=STAGES.map((s,i)=>`<button data-k="${s.k}"><b>${i+1}</b>${s.n}</button>`).join('');
+$('#pltabs').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){P.stage=b.dataset.k;P.scan=0;P.hold=0;plUI()}});
+$('#pl-spin').onchange=e=>P.spin=e.target.checked;$('#pl-cull').onchange=e=>P.cull=e.target.checked;$('#pl-z').onchange=e=>P.zt=e.target.checked;
+$('#pl-res').oninput=e=>{P.GW=+e.target.value;P.GH=Math.round(P.GW*10/16);P.scan=0;plUI()};
+function plUI(){const s=STAGES.find(x=>x.k===P.stage);document.querySelectorAll('#pltabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===P.stage));
+  $('#pl-title').textContent=s.t;$('#pl-text').textContent=s.x;$('#pl-reso').textContent=`${P.GW}×${P.GH}`;
+  const ex={vertex:'<div class="formula">clip = MVP × [x y z 1]ᵀ<br>屏幕 x = W/2 + x_clip / w × f</div><div class="scroll"><table class="vt" id="vtab"></table></div>',
+   assembly:'<div class="formula">面积 = (b−a) × (c−a)<br>面积 &lt; 0 → 正面，保留</div>',
+   raster:'<div class="formula">E(a,b,p) = (bₓ−aₓ)(p_y−a_y) − (b_y−a_y)(pₓ−aₓ)<br>E₀、E₁、E₂ 同号 → 像素在三角形内</div>',
+   fragment:'<div class="formula">λᵢ = Eᵢ / 面积，λ₀+λ₁+λ₂ = 1<br>颜色 = (λ₀c₀+λ₁c₁+λ₂c₂) × 光照</div>',
+   depth:'<div class="formula">if z_新 &lt; Z缓冲[x,y]: 写入<br>else: 丢弃（被挡住）</div>',
+   output:'<div class="formula">帧缓冲[x,y] = 颜色<br>4K 帧缓冲 ≈ 3840×2160×4 字节 ≈ 33 MB</div>'};
+  $('#pl-extra').innerHTML=ex[P.stage]}
+function project(){const ca=Math.cos(P.ay),sa=Math.sin(P.ay),cb=Math.cos(P.ax),sb=Math.sin(P.ax);const F=P.GH*1.15;
+  return V.map(v=>{let x=v[0]*ca+v[2]*sa,z=-v[0]*sa+v[2]*ca,y=v[1];const y2=y*cb-z*sb,z2=y*sb+z*cb;const zv=z2-4.2;const d=-zv;
+    return {x:P.GW/2+x/d*F,y:P.GH/2-y2/d*F,z:d,w:[x,y2,z2]}})}
+function rotN(n){const ca=Math.cos(P.ay),sa=Math.sin(P.ay),cb=Math.cos(P.ax),sb=Math.sin(P.ax);let x=n[0]*ca+n[2]*sa,z=-n[0]*sa+n[2]*ca,y=n[1];return [x,y*cb-z*sb,y*sb+z*cb]}
+const LD=(()=>{const l=[.45,.7,.8];const m=Math.hypot(...l);return l.map(v=>v/m)})();
+function raster(pv){const GW=P.GW,GH=P.GH,N=GW*GH;const col=new Float32Array(N*3),zb=new Float32Array(N).fill(1e9),tid=new Int16Array(N).fill(-1),cov=new Int16Array(N).fill(-1),lam=new Float32Array(N*3);
+  let tested=0,frags=0,rej=0,culled=0;const tris=[];
+  TRI.forEach((t,ti)=>{const a=pv[t[0]],b=pv[t[1]],c=pv[t[2]];const area=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);const front=area<0;tris.push({t,front,area});
+    if(!front&&P.cull){culled++;return}if(Math.abs(area)<1e-6)return;
+    const wa=a.w,wb=b.w,wc=c.w;let n=[(wb[1]-wa[1])*(wc[2]-wa[2])-(wb[2]-wa[2])*(wc[1]-wa[1]),(wb[2]-wa[2])*(wc[0]-wa[0])-(wb[0]-wa[0])*(wc[2]-wa[2]),(wb[0]-wa[0])*(wc[1]-wa[1])-(wb[1]-wa[1])*(wc[0]-wa[0])];
+    const nm=Math.hypot(...n)||1;n=n.map(v=>v/nm);let li=.3+.7*Math.max(0,n[0]*LD[0]+n[1]*LD[1]+n[2]*LD[2]);if(!front)li=.3;
+    const x0=Math.max(0,Math.floor(Math.min(a.x,b.x,c.x))),x1=Math.min(GW-1,Math.ceil(Math.max(a.x,b.x,c.x))),y0=Math.max(0,Math.floor(Math.min(a.y,b.y,c.y))),y1=Math.min(GH-1,Math.ceil(Math.max(a.y,b.y,c.y)));
+    const ca=VCOL[t[0]],cb=VCOL[t[1]],cc=VCOL[t[2]];
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){tested++;const px=x+.5,py=y+.5;
+      const e0=(c.x-b.x)*(py-b.y)-(c.y-b.y)*(px-b.x),e1=(a.x-c.x)*(py-c.y)-(a.y-c.y)*(px-c.x),e2=(b.x-a.x)*(py-a.y)-(b.y-a.y)*(px-a.x);
+      const inside=area<0?(e0<=0&&e1<=0&&e2<=0):(e0>=0&&e1>=0&&e2>=0);if(!inside)continue;
+      frags++;const l0=e0/area,l1=e1/area,l2=e2/area;const z=l0*a.z+l1*b.z+l2*c.z;const i=y*GW+x;cov[i]=ti;
+      if(P.zt&&z>=zb[i]){rej++;continue}
+      zb[i]=z;tid[i]=ti;lam[i*3]=l0;lam[i*3+1]=l1;lam[i*3+2]=l2;
+      for(let k=0;k<3;k++)col[i*3+k]=Math.min(1,(l0*ca[k]+l1*cb[k]+l2*cc[k])*li)}});
+  let covered=0;for(let i=0;i<N;i++)if(tid[i]>=0)covered++;
+  return {col,zb,tid,cov,lam,tested,frags,rej,culled,covered,tris}}
+function sizeCanvas(){const dpr=Math.min(2,devicePixelRatio||1);const w=Math.round(cv.clientWidth*dpr);const h=Math.round(w*10/16);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}}
+let lastPl=0,plStatT=0,RB=null,PV=null;
+function plDraw(dt){if(!cv.clientWidth)return;sizeCanvas();const W=cv.width,H=cv.height,GW=P.GW,GH=P.GH,cs=W/GW;
+  const scanning=P.stage==='raster';if(P.spin&&!P.drag&&!scanning)P.ay+=dt*.5;
+  PV=project();RB=raster(PV);const g=cx2;g.fillStyle='#06182b';g.fillRect(0,0,W,H);
+  const gridLines=()=>{if(cs<6)return;g.strokeStyle='rgba(143,211,255,.10)';g.lineWidth=1;g.beginPath();for(let x=0;x<=GW;x++){g.moveTo(x*cs,0);g.lineTo(x*cs,H)}for(let y=0;y<=GH;y++){g.moveTo(0,y*cs);g.lineTo(W,y*cs)}g.stroke()};
+  const S=P.stage,N=GW*GH;
+  if(S==='vertex'||S==='assembly'){gridLines();
+    if(S==='assembly'){RB.tris.forEach((tr,ti)=>{const [a,b,c]=tr.t.map(i=>PV[i]);g.beginPath();g.moveTo(a.x*cs,a.y*cs);g.lineTo(b.x*cs,b.y*cs);g.lineTo(c.x*cs,c.y*cs);g.closePath();
+      if(tr.front){g.fillStyle=TCOL[ti]+'40';g.fill();g.setLineDash([]);g.strokeStyle=TCOL[ti];g.lineWidth=2}else{g.setLineDash([5,5]);g.strokeStyle='rgba(167,193,218,.45)';g.lineWidth=1.2}g.stroke()});g.setLineDash([])}
+    else{g.strokeStyle='rgba(143,211,255,.6)';g.lineWidth=1.5;g.beginPath();EDGES.forEach(([i,j])=>{g.moveTo(PV[i].x*cs,PV[i].y*cs);g.lineTo(PV[j].x*cs,PV[j].y*cs)});g.stroke()}
+    g.font=`${Math.max(12,W/60)}px Hanken Grotesk, sans-serif`;PV.forEach((p,i)=>{const r=Math.max(4,W/150);g.fillStyle='#ff5c8a';g.beginPath();g.arc(p.x*cs,p.y*cs,r,0,7);g.fill();g.fillStyle='#f3f8ff';g.fillText('v'+i,p.x*cs+r+3,p.y*cs-r)})}
+  else if(S==='raster'){gridLines();const lim=Math.min(N,Math.floor(P.scan));
+    for(let i=0;i<lim;i++){const t=RB.cov[i];if(t<0)continue;g.fillStyle=TCOL[t];g.fillRect((i%GW)*cs+.5,Math.floor(i/GW)*cs+.5,cs-1,cs-1)}
+    if(lim<N){const x=lim%GW,y=Math.floor(lim/GW);g.fillStyle='rgba(243,248,255,.18)';g.fillRect(0,y*cs,x*cs,cs);g.strokeStyle='#f3f8ff';g.lineWidth=2;g.strokeRect(x*cs,y*cs,cs,cs)}
+    if(cs>=8){g.fillStyle='rgba(243,248,255,.35)';for(let i=lim;i<N;i++){g.fillRect((i%GW+.5)*cs-1,(Math.floor(i/GW)+.5)*cs-1,2,2)}}
+    g.strokeStyle='rgba(243,248,255,.5)';g.lineWidth=1;RB.tris.forEach(tr=>{if(!tr.front&&P.cull)return;const [a,b,c]=tr.t.map(i=>PV[i]);g.beginPath();g.moveTo(a.x*cs,a.y*cs);g.lineTo(b.x*cs,b.y*cs);g.lineTo(c.x*cs,c.y*cs);g.closePath();g.stroke()});
+    if(P.scan<N)P.scan+=N*dt/4.5;else{P.hold+=dt;if(P.hold>1.5){P.scan=0;P.hold=0}}}
+  else{const img=g.createImageData(GW,GH);const d=img.data;
+    for(let i=0;i<N;i++){let r=6,gg=24,b=43;if(RB.tid[i]>=0){if(S==='depth'){const v=Math.max(0,Math.min(1,(5.9-RB.zb[i])/(5.9-2.5)));r=gg=b=40+v*215}else{r=RB.col[i*3]*255;gg=RB.col[i*3+1]*255;b=RB.col[i*3+2]*255}}d[i*4]=r;d[i*4+1]=gg;d[i*4+2]=b;d[i*4+3]=255}
+    const oc=plDraw.oc||(plDraw.oc=document.createElement('canvas'));oc.width=GW;oc.height=GH;oc.getContext('2d').putImageData(img,0,0);g.imageSmoothingEnabled=false;g.drawImage(oc,0,0,W,H);
+    if(S==='fragment')gridLines()}
+  if(P.hover>=0&&P.hover<N){const x=P.hover%GW,y=Math.floor(P.hover/GW);g.strokeStyle='#ff5c8a';g.lineWidth=2;g.strokeRect(x*cs+1,y*cs+1,cs-2,cs-2)}
+  plStatT+=dt;if(plStatT>.15){plStatT=0;plStats()}}
+function plStats(){if(!RB)return;const N=P.GW*P.GH;const front=RB.tris.filter(t=>t.front).length;const S=P.stage;let kv=[];
+  if(S==='vertex'){kv=[['8','顶点'],['8','顶点着色器线程'],['128','次乘加（8×16）']];const tb=$('#vtab');if(tb)tb.innerHTML='<tr><th>顶点</th><th>模型坐标</th><th>屏幕 x</th><th>屏幕 y</th><th>深度</th></tr>'+PV.map((p,i)=>`<tr><td>v${i}</td><td>${V[i].map(v=>v>0?'+1':'-1').join(' ')}</td><td>${p.x.toFixed(1)}</td><td>${p.y.toFixed(1)}</td><td>${p.z.toFixed(2)}</td></tr>`).join('')}
+  else if(S==='assembly')kv=[['12','三角形'],[String(front),'正面'],[String(12-front),P.cull?'背面（已剔除）':'背面（未剔除）']];
+  else if(S==='raster')kv=[[RB.tested.toLocaleString(),'次像素测试'],[RB.frags.toLocaleString(),'个片元'],[N.toLocaleString(),'像素总数']];
+  else if(S==='fragment')kv=[[RB.frags.toLocaleString(),'次像素着色'],[RB.covered.toLocaleString(),'个最终像素'],[(RB.frags/Math.max(1,RB.covered)).toFixed(2),'过度绘制倍数']];
+  else if(S==='depth')kv=[[RB.frags.toLocaleString(),'个片元'],[RB.rej.toLocaleString(),'被深度测试丢弃'],[P.zt?'开':'关','深度测试']];
+  else kv=[[RB.covered.toLocaleString(),'像素写入'],[(N*4/1024).toFixed(1)+' KB','帧缓冲大小'],[(N*4*60/1048576).toFixed(1)+' MB/s','60 帧所需带宽']];
+  $('#pl-kv').innerHTML=kv.map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+  if(P.hover>=0&&P.hover<N){const i=P.hover,x=i%P.GW,y=Math.floor(i/P.GW),t=RB.tid[i];
+    $('#pxinfo').innerHTML=t<0?`像素 (${x}, ${y})：没有被任何三角形覆盖，保持背景色。`:`像素 (${x}, ${y})：来自三角形 #${t}，深度 ${RB.zb[i].toFixed(3)}<br>λ = (${RB.lam[i*3].toFixed(2)}, ${RB.lam[i*3+1].toFixed(2)}, ${RB.lam[i*3+2].toFixed(2)})，颜色 rgb(${[0,1,2].map(k=>Math.round(RB.col[i*3+k]*255)).join(', ')})`}}
+cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();const x=Math.floor((e.clientX-r.left)/r.width*P.GW),y=Math.floor((e.clientY-r.top)/r.height*P.GH);P.hover=(x>=0&&y>=0&&x<P.GW&&y<P.GH)?y*P.GW+x:-1;
+  if(P.drag){P.ay+=(e.clientX-P.drag[0])*.01;P.ax=Math.max(-1.3,Math.min(1.3,P.ax+(e.clientY-P.drag[1])*.01));P.drag=[e.clientX,e.clientY]}});
+cv.addEventListener('pointerdown',e=>{P.drag=[e.clientX,e.clientY];try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+const endDrag=()=>{P.drag=null};cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);cv.addEventListener('pointerleave',()=>{P.hover=-1});
+plUI();
+
+/* ============ matrix race ============ */
+const mcG=$('#mc'),mgG=$('#mg');mcG.innerHTML=mgG.innerHTML='<i></i>'.repeat(64);
+const MM={run:false,t:0,acc:0,cpu:0,gpu:0};
+function mmPaint(){const cc=mcG.children,gc=mgG.children;for(let i=0;i<64;i++){const done=Math.max(0,Math.min(8,MM.cpu-i*8));cc[i].style.background=done?`color-mix(in srgb,var(--data) ${done/8*100}%,#0a2744)`:'';cc[i].classList.toggle('cur',MM.cpu<512&&Math.floor(MM.cpu/8)===i&&MM.run);
+  gc[i].style.background=MM.gpu?`color-mix(in srgb,var(--ok) ${MM.gpu/8*100}%,#0a2744)`:'';gc[i].classList.toggle('cur',MM.run&&MM.gpu<8)}
+  $('#mc-n').textContent=MM.cpu;$('#mg-n').textContent=MM.gpu;$('#mg-s').textContent=MM.gpu>=8?(MM.cpu<512?`时钟周期就完成了，此时 CPU 才算完 ${Math.floor(MM.cpu/8)} 格`:'时钟周期完成，CPU 用了 512'):'时钟周期，共需 8'}
+$('#mm-go').onclick=()=>{if(MM.cpu>=512){MM.cpu=0;MM.gpu=0}MM.run=!MM.run;$('#mm-go').textContent=MM.run?'暂停':'继续';mmPaint()};
+$('#mm-reset').onclick=()=>{MM.run=false;MM.cpu=0;MM.gpu=0;$('#mm-go').textContent='开始比赛';mmPaint()};
+function mmTick(dt){if(!MM.run)return;MM.acc+=dt;while(MM.acc>(MM.cpu<12?.22:.025)){MM.acc-=(MM.cpu<12?.22:.025);if(MM.cpu<512)MM.cpu++;if(MM.gpu<8)MM.gpu++}
+  if(MM.cpu>=512){MM.run=false;$('#mm-go').textContent='再来一次'}mmPaint()}
+mmPaint();
+
+/* ============ warp scheduler ============ */
+const WS={reveal:0,data:null};const CYC=48;
+function wsSim(nw,lat,comp){const w=Array.from({length:nw},()=>({pc:0,ready:0,wait:false}));const g=w.map(()=>[]);const unit=[];let last=-1,issued=0;
+  for(let c=0;c<CYC;c++){let pick=-1;for(let k=1;k<=nw;k++){const j=(last+k)%nw;if(w[j].ready<=c){pick=j;break}}
+    w.forEach((s,j)=>{if(j===pick){const isL=s.pc%(comp+1)===comp;g[j].push(isL?'L':'C');s.pc++;s.ready=isL?c+lat:c+1;s.wait=isL}else g[j].push(s.ready>c?(s.wait?'W':'r'):'r')});
+    if(pick>=0){last=pick;issued++;unit.push('busy')}else unit.push('idle')}
+  return {g,unit,util:issued/CYC}}
+function wsRun(){const nw=+$('#ws-w').value,l=+$('#ws-l').value,c=+$('#ws-c').value;$('#ws-wo').textContent=nw;$('#ws-lo').textContent=l+' 周期';$('#ws-co').textContent=c+' 条';
+  WS.data=wsSim(nw,l,c);WS.reveal=reduce?CYC:0;const cols=`grid-template-columns:repeat(${CYC},minmax(0,1fr))`;
+  $('#ws').innerHTML=WS.data.g.map((row,j)=>`<div class="ws-row"><span>warp ${j}</span><div class="ws-cells" style="${cols}">${row.map(x=>`<i class="${x}"></i>`).join('')}</div></div>`).join('')+`<div class="ws-row" style="margin-top:4px"><span>执行单元</span><div class="ws-cells" style="${cols}">${WS.data.unit.map(x=>`<i class="${x}"></i>`).join('')}</div></div>`;
+  wsPaint()}
+function wsPaint(){const n=Math.floor(WS.reveal);document.querySelectorAll('#ws .ws-cells').forEach(r=>{[...r.children].forEach((c,i)=>c.classList.toggle('hid',i>=n))});
+  const issuedSoFar=WS.data.unit.slice(0,Math.max(1,n)).filter(x=>x==='busy').length;$('#ws-u').textContent=Math.round((n>=CYC?WS.data.util:issuedSoFar/Math.max(1,n))*100)+'%'}
+['ws-w','ws-l','ws-c'].forEach(id=>$('#'+id).addEventListener('input',wsRun));
+wsRun();
+
+/* ============ frame timeline ============ */
+const VS=16.67,TMAX=70,FC=['#8fd3ff','#ffd166','#7be0a8','#ff5c8a','#c3a6ff'];
+const lanes={main:[],rend:[],gpu:[],disp:[]};
+for(let f=0;f<5;f++){const t=f*VS;lanes.main.push([t,t+6,'游戏逻辑',f]);lanes.rend.push([t+6,t+11,'录制命令',f]);
+  let g=t+11.5;[['阴影',2],['几何',3.5],['光照',4],['后处理',2.2],['UI',.8]].forEach(([n,d])=>{lanes.gpu.push([g,g+d,n,f]);g+=d});
+  const sc=Math.ceil(g/VS)*VS;lanes.disp.push([sc,sc+VS,'显示第 '+(f+1)+' 帧',f])}
+const LN=[['main','CPU 主线程'],['rend','CPU 渲染线程'],['gpu','GPU'],['disp','显示器']];
+const DESC={'游戏逻辑':'CPU 推进物理、AI、动画','录制命令':'渲染线程调用图形 API，驱动生成命令包','阴影':'从光源视角渲染阴影贴图','几何':'顶点着色与光栅化，写入几何缓冲','光照':'对每个像素计算光照（片元着色最忙的一段）','后处理':'景深、泛光、色调映射、抗锯齿','UI':'叠加准星、血条等界面'};
+let gh='';LN.forEach(([k,n])=>{gh+=`<div class="lane"><span>${n}</span><div class="track">`+lanes[k].filter(b=>b[0]<TMAX).map(b=>{const l=b[0]/TMAX*100,w=(Math.min(TMAX,b[1])-b[0])/TMAX*100;const c=FC[b[3]];return `<div class="blk" title="第 ${b[3]+1} 帧 · ${b[2]}${DESC[b[2]]?'：'+DESC[b[2]]:''}（${(b[1]-b[0]).toFixed(1)} ms）" style="left:${l}%;width:${w}%;background:${c}">${w>4?b[2]:''}</div>`}).join('')+'</div></div>'});
+let ax='';for(let t=0;t<=TMAX;t+=10)ax+=`<span style="left:${t/TMAX*100}%">${t} ms</span>`;
+gh+=`<div class="axis">${ax}</div>`;$('#gantt').innerHTML=gh;
+const gant=$('#gantt');const trackLeft=()=>{const tr=gant.querySelector('.track');return [tr.offsetLeft,tr.offsetWidth]};
+const vsEls=[],phEl=document.createElement('div');phEl.className='ph';
+for(let t=VS;t<TMAX;t+=VS){const d=document.createElement('div');d.className='vs';d.dataset.t=t;gant.appendChild(d);vsEls.push(d)}gant.appendChild(phEl);
+function placeVS(){const [l,w]=trackLeft();vsEls.forEach(d=>d.style.left=(l+(+d.dataset.t)/TMAX*w)+'px')}
+const FR={t:3,play:!reduce};
+$('#fr-play').onclick=()=>{FR.play=!FR.play;$('#fr-play').textContent=FR.play?'暂停':'播放'};if(!FR.play)$('#fr-play').textContent='播放';
+function frPaint(){const [l,w]=trackLeft();phEl.style.left=(l+FR.t/TMAX*w)+'px';
+  const at=k=>lanes[k].find(b=>FR.t>=b[0]&&FR.t<b[1]);const m=at('main')||at('rend'),g=at('gpu'),d=at('disp');
+  $('#nowtxt').innerHTML=`此刻 ${FR.t.toFixed(1)} ms：CPU ${m?`在准备<b>第 ${m[3]+1} 帧</b>（${m[2]}）`:'空闲，等待下一帧'}；GPU ${g?`在画<b>第 ${g[3]+1} 帧</b>（${g[2]}）`:'空闲'}；显示器${d?`正在显示<b>第 ${d[3]+1} 帧</b>`:'还在显示更早的画面'}。`}
+addEventListener('resize',()=>{placeVS();frPaint()});placeVS();frPaint();
+
+/* ============ main loop ============ */
+let prev=performance.now(),smAcc=0,chipAcc=0;
+const vis={hw:true,pl:true,fr:true};
+const io=new IntersectionObserver(es=>es.forEach(e=>{vis[e.target.dataset.v]=e.isIntersecting}),{rootMargin:'100px'});
+[['#hw','hw'],['#pipeline','pl'],['#frame','fr']].forEach(([s,k])=>{const n=$(s);n.dataset.v=k;io.observe(n)});
+function loop(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;
+  if(vis.hw&&!reduce){const sp=st.speed;st.pk.forEach(p=>{const v=(p.f.t==='heat'?45:p.f.t==='ctrl'?70:95)*sp;let u=((now/1000*v/Math.max(40,p.len))+p.off)%1;if(p.rev)u=1-u;const pt=p.path.getPointAtLength(u*p.len);p.el.setAttribute('cx',pt.x);p.el.setAttribute('cy',pt.y)});
+    if(st.lv==='sm'&&sp>0){smAcc+=dt*sp;if(smAcc>.45){smAcc=0;smTick()}}
+    if(st.lv==='chip'&&sp>0){chipAcc+=dt*sp;if(chipAcc>.5){chipAcc=0;chipTick()}}}
+  if(vis.pl)plDraw(dt);
+  mmTick(dt);
+  if(WS.reveal<CYC){WS.reveal=Math.min(CYC,WS.reveal+dt*16);wsPaint()}
+  if(vis.fr&&FR.play){FR.t+=dt*4;if(FR.t>TMAX)FR.t=0;frPaint()}
+  requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+}
+</script>
+
+</body>
+</html>

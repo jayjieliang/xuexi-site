@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>站长后台</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="./"><span class="brand-mark">知</span>站长后台</a>
+    <div class="spacer"></div>
+    <span class="user-chip" id="who"></span>
+    <button class="btn" id="loginBtn" hidden>登录</button>
+    <button class="btn" id="logoutBtn" hidden>退出</button>
+  </div>
+</header>
+<main class="wrap" style="padding-top:24px">
+  <div id="gate" class="notice">正在检查登录状态……</div>
+  <div id="panel" hidden>
+    <div class="stat-row" id="stats"></div>
+    <div class="tabs" style="max-width:560px" id="tabs">
+      <button class="on" data-t="comments">留言管理</button>
+      <button data-t="faq">自动回复规则</button>
+      <button data-t="users">注册用户</button>
+    </div>
+
+    <section data-p="comments">
+      <div class="filters">
+        <select id="fView" style="max-width:220px">
+          <option value="pending">待回复的提问</option>
+          <option value="user">全部用户留言</option>
+          <option value="all">全部（含自动回复）</option>
+          <option value="hidden">已隐藏</option>
+        </select>
+        <select id="fRange" style="max-width:160px">
+          <option value="7">最近 7 天</option>
+          <option value="30">最近 30 天</option>
+          <option value="365" selected>最近一年</option>
+        </select>
+        <button class="btn" id="exportBtn">导出 CSV</button>
+        <button class="btn" id="refreshBtn">刷新</button>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>时间</th><th>作者 / 邮箱</th><th>内容</th><th>操作</th></tr></thead>
+        <tbody id="cBody"></tbody>
+      </table></div>
+    </section>
+
+    <section data-p="faq" hidden>
+      <form class="composer" id="faqForm">
+        <label for="faqKw">关键词（用逗号分隔，留言里出现任一关键词就会自动回复）</label>
+        <input id="faqKw" placeholder="例如：证书, 结业, 考试" required>
+        <label for="faqAns">自动回复内容</label>
+        <textarea id="faqAns" required></textarea>
+        <div class="row"><span class="error" id="faqErr"></span><button class="btn primary" type="submit">添加规则</button></div>
+      </form>
+      <div class="table-wrap" style="margin-top:14px"><table>
+        <thead><tr><th>关键词</th><th>回复</th><th></th></tr></thead>
+        <tbody id="faqBody"></tbody>
+      </table></div>
+      <p class="hint">没有命中规则时：提问会收到“已记录，站长每周回复”，普通留言会收到感谢。</p>
+    </section>
+
+    <section data-p="users" hidden>
+      <div class="table-wrap"><table>
+        <thead><tr><th>邮箱</th><th>注册时间</th><th>最近登录</th><th>留言数</th></tr></thead>
+        <tbody id="uBody"></tbody>
+      </table></div>
+      <p class="hint">删除用户、重置密码、修改邮件模板：请到 Supabase 控制台 → Authentication → Users。</p>
+    </section>
+  </div>
+</main>
+<script src="assets/config.js"></script>
+<script src="assets/vendor/supabase.js"></script>
+<script src="assets/auth.js"></script>
+<script src="assets/admin.js"></script>
+</body>
+</html>
