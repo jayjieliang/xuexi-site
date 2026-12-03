@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="同一套线性代数：从线性空间到希尔伯特空间，对照 AI 与量子计算，含双比特态向量模拟器，解释为什么经典计算机模拟不了几十个量子比特。知新学习站免费学习页面。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<a href="../../" style="position:fixed;left:12px;bottom:12px;z-index:9999;background:#1f6f5c;color:#fff;padding:6px 12px;border-radius:999px;font:14px/1.4 -apple-system,'PingFang SC','Microsoft YaHei',sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.25)">← 返回知新学习站</a>
+<title>同一套线性代数</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+Math&family=Noto+Serif+SC:wght@600;700&family=Source+Serif+4:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a serious explainer for a technical reader
+   IDEA a long-form newspaper science feature: three chapters, each a ruled spread with a working figure
+   PICTURE the memory wall: log-scale bytes vs qubit count, crossing laptop / GPU / 万卡集群 lines, driven by controls
+   COLOUR white ground, ink #121212, red #e3120b for the wall and key numbers, slate #2e6f8e for vectors, pale #e3ecf0 panels
+   TYPE Noto Serif SC + Source Serif 4 display, Inter + system CJK sans text
+   LAYOUT laptop: title across the top, chart full width beneath with controls on its right; phone: title, chart, controls stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#e9eef1);--mut:light-dark(#555c61,#9fb0ba);--red:light-dark(#e3120b,#ff5a4f);--sl:light-dark(#2e6f8e,#6fb3d4);--pan:light-dark(#e3ecf0,#17252d);--rule:light-dark(#cfd8dd,#2b3b45);--card:light-dark(#f4f8fa,#142028)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Inter,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Source Serif 4","Noto Serif SC","Songti SC",serif;letter-spacing:-.02em;line-height:1.12;margin:0}
+h1{font-size:clamp(32px,4.6vw,52px);max-width:22em}
+h2{font-size:clamp(26px,3.2vw,38px);margin-bottom:.4em}
+h3{font-size:21px;margin:0 0 .35em}
+p{margin:.5em 0 .9em;max-width:42em}
+.lede{font-size:18px;color:var(--mut);max-width:46em;margin-top:.8em}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:14px;padding:3px 10px;margin-bottom:14px}
+.ch{border-top:3px solid var(--ink)}
+.chn{color:var(--red);font-weight:600;font-size:15px;margin-bottom:6px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:20px}
+@media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--pan);padding:18px}
+.card{background:var(--card);border:1px solid var(--rule);padding:16px}
+.fig{position:relative;min-height:340px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,"PingFang SC","Noto Sans SC",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;margin-top:26px}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+#wall{min-height:420px}
+.ctl label{display:block;font-size:14px;color:var(--mut);margin-top:12px}
+.ctl output,.big{font-variant-numeric:tabular-nums}
+.big{font-family:"Source Serif 4",serif;font-size:clamp(30px,3.4vw,42px);font-weight:600;line-height:1.1;color:var(--red);white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--red);height:28px}
+input[type=number],select{font:16px Inter,sans-serif;padding:6px 8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);width:100%}
+.seg{display:flex;gap:0;flex-wrap:wrap;margin-top:6px}
+.seg button{flex:1 1 auto}
+#prec button{font-size:14px;padding:8px 8px}
+.seg button,.btn{font:500 15px Inter,"PingFang SC",sans-serif;padding:8px 12px;min-height:40px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:hover,.seg button:hover{border-color:var(--sl)}
+.btn:focus-visible,.seg button:focus-visible,input:focus-visible{outline:2px solid var(--sl);outline-offset:2px}
+.btn.g{background:var(--sl);color:#fff;border-color:var(--sl)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.nest{border:1.5px solid var(--sl);padding:14px 14px 10px;margin-top:10px;background:color-mix(in srgb,var(--sl) 5%,transparent)}
+.nest>.nh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;font-weight:600}
+.nest>.nh span:last-child{font-weight:400;color:var(--mut);font-size:14px}
+.ai{font-size:15px;margin:.35em 0 .3em;color:var(--ink)}
+.ai b{color:var(--sl)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;border-bottom:2px solid var(--ink)}
+.bars .r{display:grid;grid-template-columns:4.5em minmax(0,1fr) 4.6em;gap:10px;align-items:center;padding:5px 0;font-size:15px}
+.bars .t{height:14px;background:var(--sl);transition:width .25s}
+.bars .v{text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:14px;color:var(--mut)}
+.amp{display:grid;grid-template-columns:3.2em 9.5em minmax(0,1fr) 4.2em;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums;font-size:15px}
+.amp .t{height:16px;background:var(--red);transition:width .25s}
+.ket{font-family:"Source Serif 4",serif;font-size:18px}
+.ph{display:inline-block;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--sl);position:relative;vertical-align:middle;margin-right:6px}
+.ph i{position:absolute;left:50%;top:50%;width:8px;height:1.5px;background:var(--sl);transform-origin:0 50%}
+.vec{display:flex;flex-wrap:wrap;gap:4px;font-variant-numeric:tabular-nums;font-size:14px}
+.vec span{padding:3px 7px;border:1px solid var(--rule);background:var(--bg)}
+.vec span.im{border-color:var(--red)}
+.mat{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;max-width:340px}
+.mat div{aspect-ratio:1;display:grid;place-items:center;font-size:11px;font-variant-numeric:tabular-nums}
+.circ{font-family:"Source Serif 4",serif;font-size:17px;padding:8px 10px;background:var(--bg);border:1px solid var(--rule);min-height:42px;overflow-wrap:anywhere}
+.k{font-weight:600}
+.pull{font-family:"Noto Serif SC","Source Serif 4",serif;font-size:clamp(22px,2.6vw,30px);line-height:1.35;border-left:4px solid var(--red);padding-left:18px;max-width:30em;margin:10px 0}
+.katex-display,math[display=block]{display:block math;overflow-x:auto;overflow-y:hidden;margin:.7em 0;padding:4px 0}
+math{font-family:"STIX Two Math","Noto Sans Math","Cambria Math","Latin Modern Math",serif;font-size:1.08em}
+.caveat{border-top:1px solid var(--rule);padding-top:12px;margin-top:16px}
+footer a{color:var(--sl)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.amp{grid-template-columns:2.8em 8.2em minmax(0,1fr) 3.6em;font-size:13px}.bars .r{grid-template-columns:3.8em minmax(0,1fr) 4.2em;font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header class="band">
+<div class="in">
+<span class="tab">教学 · 线性代数 → AI → 量子计算</span>
+<h1>同一套线性代数：AI 用得起，量子比特的维度却用不起</h1>
+<p class="lede">经典模拟量子计算，就是把复希尔伯特空间 $ℂ^{2^n}$ 嵌进实内积空间 $ℝ^{2^{n+1}}$，再做矩阵乘向量。数学一路连通，卡住的只是维度：每多一个量子比特，内存翻一倍。拖动下面的滑块，看看这堵墙在哪里。</p>
+<div class="hero">
+<div class="fig" id="wall"><svg id="wallsvg" role="img" aria-label="量子比特数与全振幅模拟所需内存的对数曲线"></svg></div>
+<div class="ctl panel">
+<div class="note">$n$ 个量子比特的全振幅模拟需要</div>
+<div class="big" id="memOut">—</div>
+<div class="note" id="memSub">—</div>
+<label for="nSl">量子比特数 $n$：<output id="nOut">40</output></label>
+<input type="range" id="nSl" min="1" max="64" value="40">
+<label>每个振幅的精度</label>
+<div class="seg" id="prec"><button data-b="8" aria-pressed="false">complex64 · 8 B</button><button data-b="16" aria-pressed="true">complex128 · 16 B</button></div>
+<div class="row" style="margin-top:4px">
+<div style="flex:1"><label for="gpuMem">每卡显存 (GB)</label><input type="number" id="gpuMem" value="80" min="1"></div>
+<div style="flex:1"><label for="gpuN">卡数</label><input type="number" id="gpuN" value="10000" min="1"></div>
+</div>
+<p class="note" style="margin-top:14px">这个集群的上限：<b class="k" id="capOut">—</b></p>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band ch" id="space">
+<div class="in">
+<div class="chn">第一层 · 数学空间</div>
+<h2>每往上一层，只多加一种结构：长度、角度、完备性</h2>
+<div class="grid2">
+<div>
+<p>四种空间是一层套一层的：希尔伯特空间是一种内积空间，内积空间自动是赋范空间，赋范空间首先是线性空间。AI 在每一层都有对应的“用法”，但真正跑在 GPU 上的，始终是有限维的实数运算。</p>
+<div class="nest"><div class="nh"><span>线性空间 $V$</span><span>加法与数乘封闭</span></div>
+<p class="ai">$\mathbf{x}+\mathbf{y}\in V,\ \alpha\mathbf{x}\in V$。<b>AI：</b>数据、权重、嵌入都是 $ℝ^d$ 的向量；一层网络是 $\mathbf{h}=\sigma(W\mathbf{x}+\mathbf{b})$，线性变换加逐点非线性。</p>
+<div class="nest"><div class="nh"><span>赋范空间 $(V,\lVert\cdot\rVert)$</span><span>+ 长度与距离</span></div>
+<p class="ai">$d(\mathbf{x},\mathbf{y})=\lVert\mathbf{x}-\mathbf{y}\rVert$。<b>AI：</b>损失 $\lVert\hat{y}-y\rVert_2^2$、L1/L2 正则、梯度下降的收敛（$\lVert\nabla L\rVert\to0$、Lipschitz 常数）。</p>
+<div class="nest"><div class="nh"><span>内积空间 $(V,\langle\cdot,\cdot\rangle)$</span><span>+ 角度与投影</span></div>
+<p class="ai">$\lVert\mathbf{x}\rVert=\sqrt{\langle\mathbf{x},\mathbf{x}\rangle}$。<b>AI：</b>注意力分数 $QK^\top$、余弦相似度、核方法 $k(\mathbf{x},\mathbf{y})=\langle\phi(\mathbf{x}),\phi(\mathbf{y})\rangle$。</p>
+<div class="nest"><div class="nh"><span>希尔伯特空间 $ℋ$</span><span>+ 完备（柯西列收敛）</span></div>
+<p class="ai"><b>AI：</b>再生核希尔伯特空间（RKHS）、无限宽网络的 NTK 理论。<b>量子：</b>态空间 $ℂ^{2^n}$ 本身就是（有限维）希尔伯特空间。</p>
+</div></div></div></div>
+</div>
+<div>
+<h3>完备性为什么“只在理论里出现”</h3>
+<p>有限维的内积空间一定完备，所以 $ℝ^d$ 和 $ℂ^{2^n}$ 自动就是希尔伯特空间。“希尔伯特”这个词真正带来新东西，是在无限维：函数空间里，一列越来越好的近似必须收敛到空间内部的某个函数，否则“最优解”可能根本不存在。</p>
+<p>RKHS 正是这样一个函数空间。表示定理保证，在 RKHS 里做正则化回归，最优解一定落在训练样本张成的有限维子空间里：</p>
+$$f^\star(\mathbf{x})=\sum_{i=1}^{N}\alpha_i\,k(\mathbf{x}_i,\mathbf{x}),\qquad \boldsymbol{\alpha}=(K+\lambda I)^{-1}\mathbf{y}$$
+<p>无限维的理论，落地成一个 $N\times N$ 的矩阵求逆。无限宽网络也一样：宽度 $\to\infty$ 时，梯度下降的训练动力学由神经正切核 $\Theta(\mathbf{x},\mathbf{x}')$ 决定，等价于核回归。理论在无限维里干净，计算在有限维里完成。量子计算会把这个故事反过来：空间是有限维的，但维度大到装不下。</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" style="padding-top:0">
+<div class="in grid3">
+<div class="card">
+<h3>线性：变换 + 非线性</h3>
+<p class="note" style="margin-top:0">网格是 $ℝ^2$，蓝色箭头是 $W\mathbf{e}_1, W\mathbf{e}_2$。打开 ReLU，平面被折进第一象限：没有非线性，多层网络会塌缩成一个矩阵。</p>
+<div class="fig" style="min-height:260px"><svg id="linsvg" aria-label="二维线性变换"></svg></div>
+<div class="row" style="margin-top:8px" id="linCtl"></div>
+<div class="row" style="margin-top:8px"><button class="btn" id="relu" aria-pressed="false">ReLU：关</button><button class="btn" id="linReset">重置</button><span class="note" id="det"></span></div>
+</div>
+<div class="card">
+<h3>赋范：单位球的形状</h3>
+<p class="note" style="margin-top:0">$\lVert\mathbf{x}\rVert_p=(|x_1|^p+|x_2|^p)^{1/p}$ 的单位球。L1 的尖角落在坐标轴上，所以 L1 正则让损失等高线常常在角上相切，解自然稀疏。</p>
+<div class="fig" style="min-height:260px"><svg id="normsvg" aria-label="Lp 单位球"></svg></div>
+<label class="note" for="pSl">$p$ = <output id="pOut">2</output></label>
+<input type="range" id="pSl" min="1" max="12" step="0.1" value="2">
+<div class="note" id="normVals"></div>
+</div>
+<div class="card">
+<h3>内积：注意力</h3>
+<p class="note" style="margin-top:0">$\mathrm{Attn}=\mathrm{softmax}\!\big(QK^\top/\sqrt{d}\big)V$。选一个查询词，看它对每个键的打分。放大 $\lVert\mathbf{q}\rVert$ 相当于降温：$\mathbf{q}\cdot\mathbf{k}=\lVert\mathbf{q}\rVert\lVert\mathbf{k}\rVert\cos\theta$。</p>
+<div class="seg" id="qSel"></div>
+<label class="note" for="tSl">查询向量缩放 $\lVert\mathbf{q}\rVert\times$<output id="tOut">1.0</output></label>
+<input type="range" id="tSl" min="0.2" max="5" step="0.1" value="1">
+<div class="bars" id="attn"></div>
+<p class="note">右列为 softmax 权重；括号内是余弦相似度。示例向量为手工设定，$d=4$。</p>
+</div>
+</div>
+</section>
+
+<section class="band ch" id="state">
+<div class="in">
+<div class="chn">第二层 · 系统状态</div>
+<h2>量子态是一个单位复向量，经典模拟把它拆成两倍长的实向量</h2>
+<div class="grid2">
+<div>
+<p>$n$ 个量子比特的状态是 $ℂ^{2^n}$ 中的单位向量，每个计算基 $|b_1\cdots b_n\rangle$ 对应一个复振幅：</p>
+$$|\psi\rangle=\sum_{x\in\{0,1\}^n}\alpha_x|x\rangle,\qquad \langle\psi|\psi\rangle=\sum_x|\alpha_x|^2=1$$
+<p><b>嵌入。</b>把每个复数拆成实部和虚部，$\alpha=a+ib\mapsto(a,b)$，就得到 $ℝ^{2^{n+1}}$ 中的实向量。这个映射是保内积的：$\mathrm{Re}\langle\psi|\varphi\rangle$ 恰好等于两个实向量的点积，所以范数、距离完全保留。</p>
+<p><b>演化。</b>量子门是酉矩阵 $U=A+iB$（$U^\dagger U=I$）。乘到态上，在实数世界里变成一个分块实矩阵：</p>
+$$U\psi\;\longmapsto\;\begin{pmatrix}A&-B\\ B&A\end{pmatrix}\begin{pmatrix}\mathrm{Re}\,\psi\\ \mathrm{Im}\,\psi\end{pmatrix}$$
+<p>这个 $2^{n+1}\times2^{n+1}$ 实矩阵是正交矩阵，正是 GPU 最擅长的 GEMV。实际模拟器从不构造整个矩阵：单比特门只对成对的振幅做 $2\times2$ 运算，代价 $O(2^n)$。</p>
+<p><b>测量。</b>Born 规则：结果为 $x$ 的概率是投影的平方长度 $p(x)=|\langle x|\psi\rangle|^2$，又是一次内积。</p>
+</div>
+<div class="panel" id="sim">
+<h3>双比特态向量模拟器</h3>
+<p class="note" style="margin-top:0">从 $|00\rangle$ 出发，已经施加了 $H_0$ 和 CNOT，得到贝尔态。点击门继续演化；左边的比特是 $q_0$。</p>
+<div class="circ" id="circ"></div>
+<div class="row" style="margin-top:10px" id="gates"></div>
+<div class="row" style="margin-top:8px"><button class="btn" id="undo">撤销</button><button class="btn" id="reset">重置为 |00⟩</button><button class="btn g" id="meas">测量（坍缩）</button><button class="btn" id="shots">采样 1000 次</button></div>
+<div id="amps" style="margin-top:12px"></div>
+<p class="note" id="normChk"></p>
+<div class="note" style="margin-top:6px">嵌入后的实向量 $\inℝ^{8}$（灰框实部，红框虚部）</div>
+<div class="vec" id="rvec" style="margin-top:6px"></div>
+<div class="note" style="margin-top:12px" id="matT">最近一步门的 8×8 实矩阵 $\begin{pmatrix}A&-B\\B&A\end{pmatrix}$</div>
+<div class="mat" id="mat" style="margin-top:6px"></div>
+</div>
+</div>
+<h3 style="margin-top:30px">对照：神经网络隐状态 vs 量子态</h3>
+<div class="scroll"><table>
+<thead><tr><th></th><th>神经网络隐状态</th><th>$n$ 比特量子态</th></tr></thead>
+<tbody>
+<tr><td>所在空间</td><td>$ℝ^d$，$d$ 是层宽（几千到几万）</td><td>$ℂ^{2^n}$，维度随比特数指数增长</td></tr>
+<tr><td>约束</td><td>无硬约束（LayerNorm 只是近似归一）</td><td>严格单位长度 $\lVert\psi\rVert=1$，整体相位无意义</td></tr>
+<tr><td>演化</td><td>$\sigma(W\mathbf{h}+\mathbf{b})$，非线性、不可逆</td><td>$U\psi$，线性、保范、可逆</td></tr>
+<tr><td>组合方式</td><td>拼接：$ℝ^{a}\oplusℝ^{b}=ℝ^{a+b}$</td><td>张量积：$ℂ^{2}\otimes\cdots\otimesℂ^{2}=ℂ^{2^n}$</td></tr>
+<tr><td>读出</td><td>任意坐标随时可读、可复制</td><td>只能测量采样，每次得到 $n$ 个比特；不可克隆</td></tr>
+<tr><td>相似度</td><td>点积、余弦</td><td>保真度 $|\langle\psi|\varphi\rangle|^2$</td></tr>
+</tbody></table></div>
+<p class="note">关键一行是“组合方式”：经典系统合并时维度相加，量子系统合并时维度相乘。下一层的全部困难都从这里来。</p>
+</div>
+</section>
+
+<section class="band ch" id="compute">
+<div class="in">
+<div class="chn">第三层 · 计算本质</div>
+<h2>卡住的是维度，不是数学</h2>
+<div class="grid2">
+<div>
+<h3>全振幅模拟：一面指数墙</h3>
+$$\text{内存}(n)=2^n\times\text{每振幅字节数}$$
+<p>按 complex128（16 字节）算，30 比特是 16 GB，一台笔记本；40 比特是 16 TB；46 比特约 1.1 PB。顶部曲线里的万卡集群：$10^4\times80\ \text{GB}=8\times10^{14}$ 字节 $\approx2^{49.5}$ 字节，于是</p>
+$$n_{\max}=\left\lfloor\log_2\frac{2^{49.5}}{16}\right\rfloor=45\quad(\text{complex64 时为 }46)$$
+<p>更糟的是，卡数翻倍只能多换一个比特。实际还要留出通信缓冲，集群间交换振幅的带宽往往比内存更早成为瓶颈。</p>
+<h3 style="margin-top:22px">结构化模拟：用纠缠换内存</h3>
+<p>矩阵乘积态（MPS）把 $2^n$ 个振幅分解成 $n$ 个小张量的链，键维 $\chi$ 截断了每一刀能承载的纠缠：</p>
+$$\alpha_{x_1\cdots x_n}=A^{[1]x_1}A^{[2]x_2}\cdots A^{[n]x_n},\qquad S_{\text{cut}}\le\log_2\chi$$
+<p>内存约 $n\cdot2\chi^2\times16$ 字节，对 $n$ 是线性的。只要纠缠熵 $S$ 小，$\chi=2^S$ 就小；纠缠一旦随电路深度线性增长，$\chi$ 就指数增长，在 $S=n/2$ 时又回到 $2^n$。</p>
+</div>
+<div class="panel">
+<h3>MPS 内存计算器</h3>
+<label class="note" for="mN">比特数 $n$：<output id="mNo">1000</output></label>
+<input type="range" id="mN" min="10" max="2000" step="10" value="1000">
+<label class="note" for="mS">中间切口的纠缠熵 $S$（ebit）：<output id="mSo">10</output>，$\chi=2^S$</label>
+<input type="range" id="mS" min="1" max="40" step="1" value="10">
+<div class="big" id="mOut" style="margin-top:10px">—</div>
+<div class="note" id="mSub"></div>
+<div class="bars" id="mBars" style="margin-top:12px"></div>
+<p class="note">条长为 $\log_2$(字节数)，同一把尺子上比较 MPS、万卡集群和全振幅。估算忽略边界张量与规范化开销。</p>
+</div>
+</div>
+
+<div style="margin-top:40px">
+<h2>和密码学的关系：$2^{1399}$ 维</h2>
+<div class="grid2">
+<div>
+<p>Gidney（2025）估计，用约 <b>1399 个逻辑量子比特</b>（论文表 5；循环峰值活跃 1409 个），可以在 <b>不到一周</b>（期望约 4.96 天）内分解 RSA-2048，所需物理比特 <b>897,864</b>，报为“少于一百万”。前提是 0.1% 的门错误率、1 μs 表面码周期。相比 2019 年 Gidney 与 Ekerå 的 2000 万比特、8 小时，比特数降了约 20 倍，代价是运行更久。</p>
+<p>要在经典机器上全振幅模拟这 1399 个逻辑比特，态向量有 $2^{1399}\approx10^{421}$ 个分量。可观测宇宙约有 $10^{80}\approx2^{266}$ 个原子：就算每个原子存一个振幅，也差了 $2^{1133}$ 倍。</p>
+<div class="pull">两者共享同一套线性代数和内积结构；区别在于，量子计算的维度是“免费”的指数级，经典模拟却要为每一维付出真实的内存和算力。</div>
+</div>
+<div>
+<div class="panel">
+<h3>指数的指数：同一把 $\log_2$ 尺子</h3>
+<div class="bars" id="rsaBars"></div>
+<p class="note">条长与 $\log_2$ 成正比。连指数都画在线性尺上，万卡集群也只剩一条细线。</p>
+</div>
+<div class="caveat">
+<h3>严谨起见，三点注记</h3>
+<p class="note"><b>“免费”有代价。</b>维度随比特数免费增长，但读不出来：Holevo 界说明 $n$ 个量子比特最多传递 $n$ 个经典比特的信息。量子算法必须靠干涉把答案集中到少数基态上，Shor 算法正是这样做的。</p>
+<p class="note"><b>维度大不等于难模拟。</b>只含 Clifford 门的电路，无论多少比特都能多项式时间模拟（Gottesman–Knill）；低纠缠电路可用 MPS。所以“$2^{1399}$ 存不下”说明的是暴力模拟不可行，不是严格的复杂度下界。</p>
+<p class="note"><b>RSA 的安全性另有来源。</b>今天 RSA-2048 安全，是因为最好的经典分解算法（数域筛）仍是亚指数级，远超可行范围；量子威胁来自 Shor 把分解变成多项式时间。模拟不了量子计算机，是这个威胁无法被经典手段“提前兑现”的原因。</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<footer class="band ch">
+<div class="in note">
+<p>来源：C. Gidney, <a href="https://arxiv.org/abs/2505.15917">How to factor 2048 bit RSA integers with less than a million noisy qubits</a>, arXiv:2505.15917 (2025)，第 3 节与表 5。宇宙原子数取常用估计 $10^{80}$。内存单位为十进制（1 TB = $10^{12}$ 字节）。注意力示例的向量为教学用手工数值。</p>
+</div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const tex=(s)=>{try{return window.katex?katex.renderToString(s,{output:"mathml",throwOnError:false,strict:false}):s}catch(e){return s}};
+try{if(window.renderMathInElement)renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],output:"mathml",throwOnError:false,strict:false})}catch(e){}
+
+/* ---------- byte formatting ---------- */
+const units=['B','KB','MB','GB','TB','PB','EB','ZB','YB'];
+function fmtB(l2){ // l2 = log2(bytes)
+  const l10=l2*Math.LOG10E/Math.LOG2E;
+  if(l10>27) return '2^'+l2.toFixed(1)+' 字节';
+  const b=Math.pow(2,l2);let u=0,v=b;while(v>=1000&&u<units.length-1){v/=1000;u++}
+  return (v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2))+' '+units[u];
+}
+
+/* ---------- hero: memory wall ---------- */
+let bpa=16;
+const wsvg=$('wallsvg'),nSl=$('nSl');
+function cluster(){const g=Math.max(1,+$('gpuMem').value||80),c=Math.max(1,+$('gpuN').value||1);return {bytes:g*1e9*c,g,c}}
+function drawWall(){
+  const W=wsvg.clientWidth,H=wsvg.clientHeight;if(!W||!H)return;
+  const n=+nSl.value,cl=cluster(),l2b=Math.log2(bpa);
+  const m={l:W<520?46:60,r:W<520?14:24,t:18,b:40};
+  const x0=1,x1=64,y0=0,y1=70;
+  const X=v=>m.l+(v-x0)/(x1-x0)*(W-m.l-m.r),Y=v=>H-m.b-(v-y0)/(y1-y0)*(H-m.t-m.b);
+  let s='';
+  const ticks=[[10,'1 KB'],[20,'1 MB'],[30,'1 GB'],[40,'1 TB'],[50,'1 PB'],[60,'1 EB']];
+  ticks.forEach(([t,l])=>{const yy=Y(t*Math.log2(10)/3.0103*1.0);});
+  [[3.32*3,'1 KB'],[3.32*6,'1 MB'],[3.32*9,'1 GB'],[3.32*12,'1 TB'],[3.32*15,'1 PB'],[3.32*18,'1 EB'],[3.32*21,'1 ZB']].forEach(([v,l])=>{
+    const yy=Y(Math.log2(10)*(v/3.32));if(yy<m.t-2)return;
+    s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${yy}" y2="${yy}" stroke="var(--rule)" stroke-width="1"/><text x="${m.l-6}" y="${yy+4}" text-anchor="end" style="fill:var(--mut)">${l}</text>`;});
+  const step=W<520?10:5;
+  for(let k=step;k<=60;k+=step){s+=`<text x="${X(k)}" y="${H-m.b+18}" text-anchor="middle" style="fill:var(--mut)">${k}</text>`}
+  s+=`<text x="${W-m.r}" y="${H-6}" text-anchor="end" style="fill:var(--mut)">量子比特数 n →</text>`;
+  // filled area
+  const yAt=k=>Math.min(y1,k+l2b);
+  let pts=[];for(let k=x0;k<=x1;k+=0.5)pts.push([X(k),Y(yAt(k))]);
+  s+=`<path d="M${X(x0)},${Y(0)} L${pts.map(p=>p.join(',')).join(' L')} L${X(x1)},${Y(0)} Z" fill="var(--sl)" fill-opacity=".14"/>`;
+  s+=`<path d="M${pts.map(p=>p.join(',')).join(' L')}" fill="none" stroke="var(--sl)" stroke-width="2.5"/>`;
+  // thresholds
+  const th=[[Math.log2(16e9),'笔记本 16 GB'],[Math.log2(80e9),'单卡 80 GB'],[Math.log2(cl.bytes),`集群 ${cl.c.toLocaleString()} × ${cl.g} GB`]];
+  th.forEach(([v,l],i)=>{const yy=Y(v),nm=Math.floor(v-l2b),xx=X(nm);const main=i===2;
+    s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${yy}" y2="${yy}" stroke="${main?'var(--red)':'var(--ink)'}" stroke-width="${main?2:1}" stroke-dasharray="${main?'':'4 4'}"/>`;
+    s+=`<circle cx="${xx}" cy="${Y(nm+l2b)}" r="4" fill="${main?'var(--red)':'var(--ink)'}"/>`;
+    s+=`<text x="${m.l+8}" y="${i===0?yy+17:yy-7}" style="fill:${main?'var(--red)':'var(--ink)'};font-weight:${main?600:400}">${l} → 最多 ${nm} 比特</text>`;});
+  // current n
+  const cy=Y(yAt(n));
+  s+=`<line x1="${X(n)}" x2="${X(n)}" y1="${Y(0)}" y2="${cy}" stroke="var(--ink)" stroke-width="1"/>`;
+  s+=`<circle cx="${X(n)}" cy="${cy}" r="7" fill="var(--bg)" stroke="var(--red)" stroke-width="3"/>`;
+  const lbl=`n = ${n}`;const right=X(n)<W-140;
+  s+=`<text x="${X(n)+(right?12:-12)}" y="${cy+18}" text-anchor="${right?'start':'end'}" style="font-weight:600">${lbl}</text>`;
+  s+=`<text x="${W-m.r}" y="${m.t+12}" text-anchor="end" style="fill:var(--mut)">RSA-2048 的 1399 比特在右侧约 1335 个单位之外</text>`;
+  wsvg.innerHTML=s;
+}
+function updWall(){
+  const n=+nSl.value,cl=cluster();
+  $('nOut').textContent=n;
+  const l2=n+Math.log2(bpa);
+  $('memOut').textContent=fmtB(l2);
+  $('memSub').textContent=`2^${n} 个振幅 × ${bpa} 字节 = 2^${l2} 字节`;
+  const nm=Math.floor(Math.log2(cl.bytes/bpa));
+  $('capOut').textContent=`${nm} 个量子比特（总内存 ${fmtB(Math.log2(cl.bytes))} ≈ 2^${Math.log2(cl.bytes).toFixed(1)} 字节）`;
+  drawWall();updM();
+}
+document.querySelectorAll('#prec button').forEach(b=>b.onclick=()=>{bpa=+b.dataset.b;document.querySelectorAll('#prec button').forEach(o=>o.setAttribute('aria-pressed',o===b));updWall()});
+nSl.oninput=updWall;$('gpuMem').oninput=updWall;$('gpuN').oninput=updWall;
+const roWall=new ResizeObserver(drawWall);roWall.observe(wsvg);
+
+/* ---------- linear demo ---------- */
+const L={a:1,b:0.6,c:-0.3,d:0.9,relu:false};
+const linCtl=$('linCtl');
+linCtl.innerHTML=['a','b','c','d'].map(k=>`<label class="note" style="flex:1 1 45%">W<sub>${{a:'11',b:'12',c:'21',d:'22'}[k]}</sub> <output id="lo${k}"></output><input type="range" min="-2" max="2" step="0.1" id="l${k}"></label>`).join('');
+['a','b','c','d'].forEach(k=>{const e=$('l'+k);e.value=L[k];e.oninput=()=>{L[k]=+e.value;drawLin()}});
+$('relu').onclick=()=>{L.relu=!L.relu;$('relu').textContent='ReLU：'+(L.relu?'开':'关');$('relu').setAttribute('aria-pressed',L.relu);drawLin()};
+$('linReset').onclick=()=>{Object.assign(L,{a:1,b:0.6,c:-0.3,d:0.9});['a','b','c','d'].forEach(k=>$('l'+k).value=L[k]);drawLin()};
+const lsvg=$('linsvg');
+function f(x,y){let u=L.a*x+L.b*y,v=L.c*x+L.d*y;if(L.relu){u=Math.max(0,u);v=Math.max(0,v)}return[u,v]}
+function drawLin(){
+  ['a','b','c','d'].forEach(k=>$('lo'+k).textContent=L[k].toFixed(1));
+  $('det').textContent='det W = '+(L.a*L.d-L.b*L.c).toFixed(2);
+  const W=lsvg.clientWidth,H=lsvg.clientHeight;if(!W)return;
+  const S=Math.min(W,H)/7,cx=W/2,cy=H/2,P=(p)=>[cx+p[0]*S,cy-p[1]*S];
+  let s=`<line x1="0" x2="${W}" y1="${cy}" y2="${cy}" stroke="var(--rule)"/><line y1="0" y2="${H}" x1="${cx}" x2="${cx}" stroke="var(--rule)"/>`;
+  for(let k=-3;k<=3;k++){
+    let a=[],b=[];for(let t=-3;t<=3.01;t+=0.25){a.push(P(f(k,t)).join(','));b.push(P(f(t,k)).join(','))}
+    s+=`<polyline points="${a.join(' ')}" fill="none" stroke="var(--sl)" stroke-opacity=".35"/><polyline points="${b.join(' ')}" fill="none" stroke="var(--sl)" stroke-opacity=".35"/>`;
+  }
+  let c=[];for(let t=0;t<=6.3;t+=0.1)c.push(P(f(Math.cos(t),Math.sin(t))).join(','));
+  s+=`<polygon points="${c.join(' ')}" fill="var(--red)" fill-opacity=".15" stroke="var(--red)" stroke-width="1.5"/>`;
+  [[1,0,'We₁'],[0,1,'We₂']].forEach(([x,y,l])=>{const q=P(f(x,y));s+=`<line x1="${cx}" y1="${cy}" x2="${q[0]}" y2="${q[1]}" stroke="var(--sl)" stroke-width="3"/><circle cx="${q[0]}" cy="${q[1]}" r="4" fill="var(--sl)"/><text x="${q[0]+6}" y="${q[1]-6}">${l}</text>`});
+  s+=`<text x="8" y="${H-8}" style="fill:var(--mut)">红色：单位圆的像</text>`;
+  lsvg.innerHTML=s;
+}
+const roLin=new ResizeObserver(drawLin);roLin.observe(lsvg);
+
+/* ---------- norm demo ---------- */
+const nsvg=$('normsvg'),pSl=$('pSl');const px=[0.6,-0.8];
+function drawNorm(){
+  const p=+pSl.value,inf=p>=12;$('pOut').textContent=inf?'∞':p.toFixed(1);
+  const W=nsvg.clientWidth,H=nsvg.clientHeight;if(!W)return;
+  const S=Math.min(W,H)/2.8,cx=W/2,cy=H/2;
+  const ball=(q,col,w,op)=>{let a=[];for(let t=0;t<=6.29;t+=0.02){const c=Math.cos(t),sn=Math.sin(t);let x,y;if(q>=12){const m=Math.max(Math.abs(c),Math.abs(sn));x=c/m;y=sn/m}else{x=Math.sign(c)*Math.pow(Math.abs(c),2/q);y=Math.sign(sn)*Math.pow(Math.abs(sn),2/q)}a.push((cx+x*S)+','+(cy-y*S))}return `<polygon points="${a.join(' ')}" fill="${op?col:'none'}" fill-opacity="${op}" stroke="${col}" stroke-width="${w}"/>`};
+  let s=`<line x1="0" x2="${W}" y1="${cy}" y2="${cy}" stroke="var(--rule)"/><line y1="0" y2="${H}" x1="${cx}" x2="${cx}" stroke="var(--rule)"/>`;
+  s+=ball(1,'var(--mut)',1,0)+ball(2,'var(--mut)',1,0)+ball(12,'var(--mut)',1,0);
+  s+=ball(p,'var(--red)',2.5,.12);
+  const qx=cx+px[0]*S,qy=cy-px[1]*S;
+  s+=`<circle cx="${qx}" cy="${qy}" r="5" fill="var(--sl)"/><text x="${qx+8}" y="${qy+4}">x = (0.6, −0.8)</text>`;
+  s+=`<text x="${cx+S+4}" y="${cy-6}" style="fill:var(--mut)">1</text>`;
+  nsvg.innerHTML=s;
+  const np=inf?0.8:Math.pow(Math.pow(.6,p)+Math.pow(.8,p),1/p);
+  $('normVals').textContent=`‖x‖₁ = 1.40　‖x‖₂ = 1.00　‖x‖∞ = 0.80　当前 ‖x‖_p = ${np.toFixed(3)}`;
+}
+pSl.oninput=drawNorm;const roNorm=new ResizeObserver(drawNorm);roNorm.observe(nsvg);
+
+/* ---------- attention demo ---------- */
+const toks=['猫','坐','在','垫子','上'];
+const K=[[1,.2,0,.3],[.1,1,.2,0],[0,.2,.3,.1],[.9,.1,.1,.8],[.1,.3,1,.6]];
+const Q=[[.2,1,.1,.1],[1,0,.2,.6],[.1,.1,.2,1],[.1,.2,1,.2],[.8,.1,0,1]];
+let qi=1;
+$('qSel').innerHTML=toks.map((t,i)=>`<button data-i="${i}" aria-pressed="${i===qi}">${t}</button>`).join('');
+document.querySelectorAll('#qSel button').forEach(b=>b.onclick=()=>{qi=+b.dataset.i;document.querySelectorAll('#qSel button').forEach(o=>o.setAttribute('aria-pressed',o===b));drawAttn()});
+const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),nrm=a=>Math.sqrt(dot(a,a));
+function drawAttn(){
+  const t=+$('tSl').value;$('tOut').textContent=t.toFixed(1);
+  const q=Q[qi].map(v=>v*t);
+  const sc=K.map(k=>dot(q,k)/2);const mx=Math.max(...sc);const ex=sc.map(v=>Math.exp(v-mx));const Z=ex.reduce((a,b)=>a+b);
+  $('attn').innerHTML=K.map((k,i)=>{const w=ex[i]/Z,cs=dot(Q[qi],k)/nrm(Q[qi])/nrm(k);
+    return `<div class="r"><span>${toks[i]} <span class="note">${sc[i].toFixed(2)}</span></span><div><div class="t" style="width:${(w*100).toFixed(1)}%"></div></div><span class="v">${(w*100).toFixed(0)}% <span class="note">(${cs.toFixed(2)})</span></span></div>`}).join('');
+}
+$('tSl').oninput=drawAttn;
+
+/* ---------- 2-qubit simulator ---------- */
+const r2=Math.SQRT1_2;
+const G={H:[[[r2,0],[r2,0]],[[r2,0],[-r2,0]]],X:[[[0,0],[1,0]],[[1,0],[0,0]]],Y:[[[0,0],[0,-1]],[[0,1],[0,0]]],Z:[[[1,0],[0,0]],[[0,0],[-1,0]]],S:[[[1,0],[0,0]],[[0,0],[0,1]]],T:[[[1,0],[0,0]],[[0,0],[r2,r2]]]};
+let st={re:[1,0,0,0],im:[0,0,0,0]},hist=[],stack=[],lastU=null,counts=null;
+const cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]];
+function apply1(s,U,t){const m=t===0?2:1,re=s.re.slice(),im=s.im.slice();
+  for(let i=0;i<4;i++){if(i&m)continue;const j=i|m,a=[s.re[i],s.im[i]],b=[s.re[j],s.im[j]];
+    const x=cmul(U[0][0],a),y=cmul(U[0][1],b),z=cmul(U[1][0],a),w=cmul(U[1][1],b);
+    re[i]=x[0]+y[0];im[i]=x[1]+y[1];re[j]=z[0]+w[0];im[j]=z[1]+w[1]}return{re,im}}
+function applyP(s,kind){const re=s.re.slice(),im=s.im.slice();const sw=(i,j)=>{[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]};
+  if(kind==='CX01')sw(2,3);else if(kind==='CX10')sw(1,3);else if(kind==='CZ'){re[3]=-re[3];im[3]=-im[3]}return{re,im}}
+function op(s,g){return g.p?applyP(s,g.p):apply1(s,G[g.n],g.t)}
+function fullU(g){const A=[],B=[];for(let c=0;c<4;c++){const e={re:[0,0,0,0],im:[0,0,0,0]};e.re[c]=1;const o=op(e,g);for(let r=0;r<4;r++){(A[r]=A[r]||[])[c]=o.re[r];(B[r]=B[r]||[])[c]=o.im[r]}}return{A,B}}
+const gl=[];['H','X','Y','Z','S','T'].forEach(n=>[0,1].forEach(t=>gl.push({n,t,l:n+'<sub>'+t+'</sub>'})));
+gl.push({p:'CX01',l:'CNOT<sub>0→1</sub>'},{p:'CX10',l:'CNOT<sub>1→0</sub>'},{p:'CZ',l:'CZ'});
+$('gates').innerHTML=gl.map((g,i)=>`<button class="btn" data-g="${i}">${g.l}</button>`).join('');
+document.querySelectorAll('#gates button').forEach(b=>b.onclick=()=>doGate(gl[+b.dataset.g]));
+function doGate(g){stack.push({st,hist:hist.slice(),lastU});st=op(st,g);hist.push(g.l);lastU={g,l:g.l};counts=null;drawSim()}
+$('undo').onclick=()=>{const p=stack.pop();if(!p)return;st=p.st;hist=p.hist;lastU=p.lastU;counts=null;drawSim()};
+$('reset').onclick=()=>{st={re:[1,0,0,0],im:[0,0,0,0]};hist=[];stack=[];lastU=null;counts=null;drawSim()};
+const probs=()=>st.re.map((r,i)=>r*r+st.im[i]*st.im[i]);
+function sample(){const p=probs();let u=Math.random(),c=0;for(let i=0;i<4;i++){c+=p[i];if(u<c)return i}return 3}
+$('meas').onclick=()=>{const k=sample();stack.push({st,hist:hist.slice(),lastU});st={re:[0,0,0,0],im:[0,0,0,0]};st.re[k]=1;hist.push('测量→|'+k.toString(2).padStart(2,'0')+'⟩');counts=null;drawSim()};
+$('shots').onclick=()=>{counts=[0,0,0,0];for(let i=0;i<1000;i++)counts[sample()]++;drawSim()};
+const fc=(a,b)=>{const z=v=>Math.abs(v)<5e-10?0:v;a=z(a);b=z(b);if(!b)return a.toFixed(3);if(!a)return b.toFixed(3)+'i';return a.toFixed(3)+(b<0?' − ':' + ')+Math.abs(b).toFixed(3)+'i'};
+function drawSim(){
+  $('circ').innerHTML='|00⟩ → '+(hist.length?hist.join(' · '):'（尚未施加门）');
+  const p=probs();
+  $('amps').innerHTML=p.map((pr,i)=>{const ph=Math.atan2(st.im[i],st.re[i]),show=pr>1e-9;
+    return `<div class="amp"><span class="ket">|${i.toString(2).padStart(2,'0')}⟩</span><span>${show?`<span class="ph"><i style="transform:rotate(${(-ph*180/Math.PI).toFixed(1)}deg)"></i></span>`:''}${fc(st.re[i],st.im[i])}</span><div><div class="t" style="width:${(pr*100).toFixed(1)}%"></div></div><span class="v" style="text-align:right">${(pr*100).toFixed(1)}%${counts?`<br><span class="note">${counts[i]}次</span>`:''}</span></div>`}).join('');
+  $('normChk').textContent=`⟨ψ|ψ⟩ = Σ|α|² = ${p.reduce((a,b)=>a+b).toFixed(6)}　（酉演化保持长度）`;
+  const v=[...st.re,...st.im];
+  $('rvec').innerHTML=v.map((x,i)=>`<span class="${i>3?'im':''}">${(Math.abs(x)<5e-10?0:x).toFixed(3)}</span>`).join('');
+  if(lastU&&lastU.g){const {A,B}=fullU(lastU.g);const M=[];for(let r=0;r<8;r++)for(let c=0;c<8;c++){const ra=r%4,ca=c%4,top=r<4,left=c<4;M.push(top?(left?A[ra][ca]:-B[ra][ca]):(left?B[ra][ca]:A[ra][ca]))}
+    $('matT').innerHTML='最近一步门 '+lastU.l+' 的 8×8 实矩阵 '+tex('\\begin{pmatrix}A&-B\\\\B&A\\end{pmatrix}')+'（红正，蓝负）';
+    $('mat').innerHTML=M.map(x=>{const a=Math.abs(x)<5e-10?0:x;const col=a>0?'var(--red)':'var(--sl)';return `<div style="background:color-mix(in srgb,${col} ${Math.round(Math.abs(a)*85)}%,var(--bg));color:${Math.abs(a)>.5?'#fff':'var(--ink)'}">${a?(a>0?'':'−')+Math.abs(a).toFixed(2).replace(/^0/,''):''}</div>`}).join('')}
+  else{$('matT').textContent='施加一个门后，这里显示它的 8×8 实矩阵';$('mat').innerHTML=''}
+}
+// boot: Bell state
+doGate(gl[0]);doGate(gl[12]);stack=[];
+
+/* ---------- MPS calc ---------- */
+function updM(){
+  const n=+$('mN').value,S=+$('mS').value;$('mNo').textContent=n;$('mSo').textContent=S;
+  const Se=Math.min(S,Math.floor(n/2));
+  const l2=Math.log2(n*2)+2*Se+Math.log2(16);
+  $('mOut').textContent=fmtB(l2);
+  $('mSub').textContent=`χ = 2^${Se} = ${Se<=20?Math.pow(2,Se).toLocaleString():'2^'+Se}；n·2·χ²·16 字节`+(S>n/2?'（已到 n/2 上限）':'');
+  const cl=Math.log2(cluster().bytes),full=n+4;
+  const rows=[['MPS',l2],['集群',cl],['全振幅',full]];const mx=Math.max(...rows.map(r=>r[1]));
+  $('mBars').innerHTML=rows.map(([l,v],i)=>`<div class="r"><span>${l}</span><div><div class="t" style="width:${(v/mx*100).toFixed(2)}%;background:${i===1?'var(--red)':'var(--sl)'}"></div></div><span class="v">2^${v.toFixed(1)}</span></div>`).join('')+`<p class="note" style="margin:6px 0 0">${l2<=cl?'集群装得下：MPS 可行。':'超出集群：纠缠太大，压缩失效。'}</p>`;
+}
+$('mN').oninput=updM;$('mS').oninput=updM;
+
+/* ---------- RSA bars ---------- */
+const rb=[['万卡集群','集群总字节 ≈ 2^49.5',49.5],['宇宙原子','约 10^80 ≈ 2^266',265.8],['Shor 态','1399 逻辑比特：2^1399 ≈ 10^421 维',1399]];
+$('rsaBars').innerHTML=rb.map(([l,d,v],i)=>`<div class="r"><span>${l}</span><div><div class="t" style="width:${(v/1399*100).toFixed(2)}%;min-width:2px;background:${i===2?'var(--red)':'var(--sl)'}"></div><div class="note" style="margin-top:2px">${d}</div></div><span class="v">2^${v}</span></div>`).join('');
+
+drawAttn();updWall();
+}
+</script>
+
+</body>
+</html>
