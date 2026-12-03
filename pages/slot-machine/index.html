@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="幸运老虎机：可以直接在浏览器里玩的概率小游戏，用虚拟积分体验中奖概率与期望值。知新学习站免费学习页面。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>幸运老虎机</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game, bright and playful
+   IDEA an old casino slot cabinet standing on green felt
+   PICTURE the cabinet itself: red lacquer, chrome reel window, gold payline, big spin button
+   COLOUR felt green ground, lacquer red cabinet, gold trim, cream reels
+   TYPE ZCOOL KuaiLe for Chinese signage + Bungee for numbers
+   LAYOUT laptop: cabinet left, paytable and log right; phone: cabinet first, table below */
+:root{color-scheme:dark;--felt:#0b5a38;--felt2:#07402a;--red:#c8102e;--red2:#8c0a1f;--gold:#f6c343;--gold2:#b8860b;--cream:#fff8e7;--ink:#fff;--dim:#cfe8da;--panel:#0a4a2f}
+*{box-sizing:border-box;min-width:0}
+html,body{min-height:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% 0%,#127548 0%,var(--felt) 45%,var(--felt2) 100%) fixed;color:var(--ink);font:16px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.cab{background:linear-gradient(180deg,var(--red) 0%,var(--red2) 100%);border-radius:28px 28px 18px 18px;padding:18px clamp(14px,3vw,26px) 24px;box-shadow:inset 0 2px 0 #ff5a6e,inset 0 -6px 0 #5e0614,0 14px 0 #04281a;border:3px solid var(--gold2)}
+.sign{text-align:center;font-family:"ZCOOL KuaiLe",system-ui,sans-serif;font-size:clamp(34px,7vw,52px);line-height:1.05;color:var(--gold);text-shadow:0 3px 0 #6b0412;margin:4px 0 14px}
+.bulbs{display:flex;justify-content:space-between;margin:0 6px 10px}
+.bulbs i{width:10px;height:10px;border-radius:50%;background:#ffe9a8;box-shadow:0 0 6px #ffd24a}
+.bulbs.on i:nth-child(odd){animation:blink .5s steps(1) infinite}
+.bulbs.on i:nth-child(even){animation:blink .5s steps(1) .25s infinite}
+@keyframes blink{50%{background:#7a4a00;box-shadow:none}}
+.meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.m{background:#1a0206;border:2px solid var(--gold2);border-radius:10px;padding:6px 8px;text-align:center}
+.m span{display:block;font-size:13px;color:#ffb3bd}
+.m b{display:block;font-family:Bungee,system-ui;font-size:clamp(20px,4.5vw,28px);font-weight:400;color:#ffdf6e;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.window{position:relative;background:linear-gradient(180deg,#c9ced6,#f2f4f7 30%,#9aa1ab);border-radius:16px;padding:10px;box-shadow:inset 0 2px 6px #0006}
+.reels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;height:clamp(200px,40vw,270px)}
+.reel{position:relative;overflow:hidden;border-radius:8px;background:var(--cream);box-shadow:inset 0 14px 18px -10px #0008,inset 0 -14px 18px -10px #0008}
+.strip{position:absolute;left:0;right:0;top:0;will-change:transform}
+.cell{height:var(--h,80px);display:flex;align-items:center;justify-content:center;border-bottom:1px solid #e9dcc0}
+.cell svg{width:72%;height:72%;max-width:96px}
+.line{position:absolute;left:2px;right:2px;top:50%;height:4px;margin-top:-2px;background:var(--gold);box-shadow:0 0 0 1px #6b0412;pointer-events:none;opacity:.55}
+.line::before,.line::after{content:"";position:absolute;top:-8px;border:10px solid transparent}
+.line::before{left:-4px;border-left-color:var(--gold)}
+.line::after{right:-4px;border-right-color:var(--gold)}
+.reel.win{animation:glow .4s 4 alternate}
+@keyframes glow{to{background:#fff1a6}}
+.msg{min-height:2.6em;margin:14px 0 10px;text-align:center;font-family:"ZCOOL KuaiLe",system-ui,sans-serif;font-size:clamp(20px,4vw,26px);line-height:1.25;color:#ffe9b0}
+.msg.big{color:var(--gold);font-size:clamp(26px,5.5vw,36px)}
+.ctl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+.spin{font-family:"ZCOOL KuaiLe",system-ui,sans-serif;font-size:28px;color:#4a2a00;background:linear-gradient(180deg,#ffe48a,var(--gold) 55%,#d99a12);border:0;border-radius:999px;padding:12px 0;box-shadow:0 6px 0 #8a5a00,0 8px 14px #0007;cursor:pointer;min-height:60px}
+.spin:hover{filter:brightness(1.06)}
+.spin:active{transform:translateY(4px);box-shadow:0 2px 0 #8a5a00}
+.spin:disabled{filter:grayscale(.6) brightness(.8);cursor:not-allowed;transform:none}
+.spin:focus-visible,.tog:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.tog{min-width:68px;min-height:48px;border-radius:12px;border:2px solid var(--gold2);background:#1a0206;color:#ffdf6e;font:15px/1.2 system-ui,"Microsoft YaHei",sans-serif;cursor:pointer;padding:4px 8px}
+.tog[aria-pressed=true]{background:var(--gold);color:#4a2a00}
+.hint{text-align:center;font-size:13px;color:#ffc7cf;margin:12px 0 0}
+.side{display:grid;gap:18px}
+.card{background:var(--panel);border:1px solid #1d7a52;border-radius:16px;padding:18px 20px}
+.card h2{font-family:"ZCOOL KuaiLe",system-ui,sans-serif;font-weight:400;font-size:26px;line-height:1.1;margin:0 0 10px;color:var(--gold)}
+.card p{margin:0 0 8px;color:var(--dim);font-size:15px}
+.pay{display:grid;gap:4px}
+.pay div{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid #1d7a52}
+.pay div:last-child{border:0}
+.pay .ic{display:flex;gap:2px}
+.pay .ic svg{width:28px;height:28px;background:var(--cream);border-radius:5px;padding:2px}
+.pay .nm{color:var(--dim);font-size:14px}
+.pay b{font-family:Bungee,system-ui;font-weight:400;color:#ffdf6e;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pay div.hit{background:#1f8a5c;border-radius:8px}
+.log{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto;font-size:14px}
+.log li{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto;gap:8px;padding:5px 0;border-bottom:1px solid #1d7a52;color:var(--dim)}
+.log li b{color:#ffdf6e;white-space:nowrap}
+.log .n{font-variant-numeric:tabular-nums;color:#8fc4a8}
+.empty{color:#8fc4a8;font-size:14px}
+.over{position:fixed;inset:0;background:#02180fcc;display:flex;align-items:center;justify-content:center;padding:20px;z-index:5}
+.over[hidden],.empty[hidden]{display:none}
+.over .box{background:linear-gradient(180deg,var(--red),var(--red2));border:3px solid var(--gold);border-radius:24px;padding:28px 24px;max-width:420px;width:100%;text-align:center}
+.over h2{font-family:"ZCOOL KuaiLe",system-ui,sans-serif;font-weight:400;font-size:40px;line-height:1.1;margin:0 0 8px;color:var(--gold)}
+.over .score{font-family:Bungee,system-ui;font-size:clamp(48px,14vw,72px);line-height:1.1;color:#ffdf6e}
+.over p{margin:8px 0;color:#ffe3e7}
+.over .tog{margin-top:12px;padding:8px 18px}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.cab{max-width:560px;width:100%;margin:0 auto}.side{max-width:560px;width:100%;margin:0 auto}}
+@media(prefers-reduced-motion:reduce){.bulbs.on i{animation:none}.reel.win{animation:none;background:#fff1a6}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="s-cherry" viewBox="0 0 100 100"><path d="M52 14c-6 18-14 30-26 44M52 14c4 20 10 32 22 42" stroke="#2f7d22" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M52 14c10-8 24-8 32 0-10 6-22 6-32 0z" fill="#3fa32b"/><circle cx="28" cy="68" r="18" fill="#d01030"/><circle cx="72" cy="66" r="18" fill="#b30c28"/><circle cx="22" cy="62" r="5" fill="#ff8a9a"/><circle cx="66" cy="60" r="5" fill="#ff8a9a"/></symbol>
+<symbol id="s-lemon" viewBox="0 0 100 100"><ellipse cx="50" cy="52" rx="38" ry="28" fill="#f7d417"/><path d="M10 52l-6-4 6-3zM90 52l6-4-6-3z" fill="#e3b800"/><ellipse cx="50" cy="60" rx="30" ry="14" fill="#e3b800" opacity=".45"/><ellipse cx="38" cy="42" rx="12" ry="5" fill="#fff6a8"/></symbol>
+<symbol id="s-plum" viewBox="0 0 100 100"><path d="M50 22c2-8 8-12 16-12-2 8-8 12-16 12z" fill="#3fa32b"/><circle cx="50" cy="58" r="34" fill="#6b2a9e"/><path d="M50 26c-6 12-6 50 0 66" stroke="#4b1873" stroke-width="3" fill="none"/><ellipse cx="36" cy="44" rx="8" ry="12" fill="#a46ad6"/></symbol>
+<symbol id="s-bell" viewBox="0 0 100 100"><path d="M50 12c-18 0-26 14-26 32 0 16-6 24-12 30h76c-6-6-12-14-12-30 0-18-8-32-26-32z" fill="#f2b400"/><path d="M50 12c18 0 26 14 26 32 0 16 6 24 12 30H62c4-8 4-20 4-30 0-18-6-30-16-32z" fill="#c98a00"/><rect x="10" y="72" width="80" height="8" rx="4" fill="#a86f00"/><circle cx="50" cy="86" r="8" fill="#a86f00"/><circle cx="50" cy="10" r="5" fill="#a86f00"/><ellipse cx="38" cy="36" rx="5" ry="12" fill="#ffe27a"/></symbol>
+<symbol id="s-bar" viewBox="0 0 100 100"><rect x="8" y="30" width="84" height="40" rx="8" fill="#1b1b1b"/><rect x="12" y="34" width="76" height="32" rx="5" fill="none" stroke="#f6c343" stroke-width="2"/><text x="50" y="61" text-anchor="middle" font-family="Bungee,Impact,sans-serif" font-size="28" fill="#fff">BAR</text></symbol>
+<symbol id="s-seven" viewBox="0 0 100 100"><text x="50" y="86" text-anchor="middle" font-family="Bungee,Impact,sans-serif" font-size="92" fill="#e0102e" stroke="#6b0412" stroke-width="4" paint-order="stroke">7</text></symbol>
+</defs>
+</svg>
+
+<main class="wrap">
+  <section class="cab" aria-label="老虎机">
+    <h1 class="sign">幸运老虎机</h1>
+    <div class="bulbs" id="bulbs"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="meters">
+      <div class="m"><span>剩余次数</span><b id="left">100</b></div>
+      <div class="m"><span>本局积分</span><b id="score">0</b></div>
+      <div class="m"><span>最高纪录</span><b id="best">0</b></div>
+    </div>
+    <div class="window">
+      <div class="reels" id="reels"></div>
+      <div class="line" aria-hidden="true"></div>
+    </div>
+    <div class="msg" id="msg" aria-live="polite">按下按钮开始！每次打开有 100 次机会</div>
+    <div class="ctl">
+      <button class="tog" id="sound" aria-pressed="true" type="button">声音 开</button>
+      <button class="spin" id="spin" type="button">转！</button>
+      <button class="tog" id="auto" aria-pressed="false" type="button">自动</button>
+    </div>
+    <p class="hint">也可以按空格键转动。积分只是虚拟分数，不涉及真钱。</p>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <h2>赔率表</h2>
+      <p>中间金线上的三个图案决定得分。</p>
+      <div class="pay" id="pay"></div>
+    </div>
+    <div class="card">
+      <h2>中奖记录</h2>
+      <ul class="log" id="log"></ul>
+      <p class="empty" id="logEmpty">还没有中奖，转一下试试。</p>
+    </div>
+  </aside>
+</main>
+
+<div class="over" id="over" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="overT">
+    <h2 id="overT">100 次用完啦</h2>
+    <div class="score" id="final">0</div>
+    <p id="overSub">本局总积分</p>
+    <p>重新打开或刷新页面，就能再玩 100 次。</p>
+    <button class="tog" id="closeOver" type="button">看看记录</button>
+  </div>
+</div>
+
+<script>
+{
+const SYM=[
+  {k:'cherry',n:'樱桃',w:5},
+  {k:'lemon',n:'柠檬',w:5},
+  {k:'plum',n:'李子',w:4},
+  {k:'bell',n:'铃铛',w:3},
+  {k:'bar',n:'BAR',w:2},
+  {k:'seven',n:'幸运 7',w:1}
+];
+const PAY={seven:500,bar:200,bell:100,plum:60,lemon:40,cherry:30};
+const TOTAL=100;
+const bag=[];SYM.forEach(s=>{for(let i=0;i<s.w;i++)bag.push(s.k)});
+const rnd=()=>bag[Math.floor(Math.random()*bag.length)];
+const name=k=>SYM.find(s=>s.k===k).n;
+const ic=k=>`<svg viewBox="0 0 100 100" aria-hidden="true"><use href="#s-${k}"/></svg>`;
+const $=id=>document.getElementById(id);
+
+const hot=window.claude&&window.claude.hot;
+let st={left:TOTAL,score:0,cur:['seven','seven','bell'],log:[],spins:0};
+let best=0;try{best=+localStorage.getItem('slot-best')||0}catch(e){}
+let spinning=false,auto=false,sound=true,actx=null;
+
+function payout(a){
+  if(a[0]===a[1]&&a[1]===a[2])return{p:PAY[a[0]],t:`三个${name(a[0])}`,row:a[0]};
+  const c=a.filter(x=>x==='cherry').length;
+  if(c===2)return{p:10,t:'两个樱桃',row:'cherry2'};
+  return{p:0};
+}
+
+const ROWS=[...SYM].reverse().map(s=>({id:s.k,icons:[s.k,s.k,s.k],nm:`三个${s.n}`,p:PAY[s.k]}));
+ROWS.push({id:'cherry2',icons:['cherry','cherry'],nm:'任意两个樱桃',p:10});
+$('pay').innerHTML=ROWS.map(r=>`<div data-r="${r.id}"><span class="ic">${r.icons.map(ic).join('')}</span><span class="nm">${r.nm}</span><b>+${r.p}</b></div>`).join('');
+
+const reels=[0,1,2].map(i=>{
+  const el=document.createElement('div');el.className='reel';
+  const s=document.createElement('div');s.className='strip';el.appendChild(s);
+  $('reels').appendChild(el);return{el,s};
+});
+const cellH=()=>reels[0].el.clientHeight/3;
+const cells=ks=>ks.map(k=>`<div class="cell">${ic(k)}</div>`).join('');
+function setStatic(){
+  const h=cellH();
+  reels.forEach((r,i)=>{
+    r.el.style.setProperty('--h',h+'px');
+    r.s.style.transition='none';r.s.style.transform='translateY(0)';
+    r.s.innerHTML=cells([rnd(),st.cur[i],rnd()]);
+  });
+}
+const ro=new ResizeObserver(()=>{if(!spinning)setStatic()});ro.observe($('reels'));
+
+function beep(f,d,type,v){
+  if(!sound)return;
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    const o=actx.createOscillator(),g=actx.createGain();
+    o.type=type||'square';o.frequency.value=f;g.gain.value=v||.05;
+    o.connect(g);g.connect(actx.destination);
+    const t=actx.currentTime;g.gain.exponentialRampToValueAtTime(.0001,t+d);o.start(t);o.stop(t+d);
+  }catch(e){}
+}
+function fanfare(big){const n=big?[523,659,784,1047,784,1047]:[659,880];n.forEach((f,i)=>setTimeout(()=>beep(f,.18,'triangle',.08),i*110))}
+
+function render(){
+  $('left').textContent=st.left;
+  $('score').textContent=st.score;
+  $('best').textContent=Math.max(best,st.score);
+  $('spin').disabled=spinning||st.left<=0;
+  $('log').innerHTML=st.log.map(l=>`<li><span class="n">#${l.n}</span><span>${l.t}</span><b>+${l.p}</b></li>`).join('');
+  $('logEmpty').hidden=st.log.length>0;
+}
+
+function spin(){
+  if(spinning||st.left<=0)return;
+  spinning=true;st.left--;st.spins++;
+  document.querySelectorAll('.pay div.hit').forEach(d=>d.classList.remove('hit'));
+  reels.forEach(r=>r.el.classList.remove('win'));
+  $('msg').className='msg';$('msg').textContent='转动中…';
+  $('bulbs').classList.add('on');
+  render();beep(220,.08);
+  const res=[rnd(),rnd(),rnd()];
+  const h=cellH();
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let done=0;
+  reels.forEach((r,i)=>{
+    const fill=reduce?0:14+i*8;
+    const ks=[rnd(),st.cur[i],rnd()];
+    for(let j=0;j<fill;j++)ks.push(rnd());
+    ks.push(rnd(),res[i],rnd());
+    r.s.style.transition='none';r.s.style.transform='translateY(0)';
+    r.s.innerHTML=cells(ks);
+    r.s.offsetHeight;
+    const dist=(ks.length-3)*h;
+    const dur=reduce?0:900+i*450;
+    r.s.style.transition=`transform ${dur}ms cubic-bezier(.15,.6,.25,1.05)`;
+    r.s.style.transform=`translateY(${-dist}px)`;
+    setTimeout(()=>{
+      beep(330+i*110,.06);
+      r.s.style.transition='none';r.s.style.transform='translateY(0)';
+      r.s.innerHTML=cells(ks.slice(-3));
+      if(++done===3)finish(res);
+    },dur+30);
+  });
+}
+
+function finish(res){
+  st.cur=res;spinning=false;
+  $('bulbs').classList.remove('on');
+  const w=payout(res);
+  const m=$('msg');
+  if(w.p){
+    st.score+=w.p;
+    st.log.unshift({n:st.spins,t:w.t,p:w.p});
+    const big=w.p>=100;
+    m.className='msg'+(big?' big':'');
+    m.textContent=(w.p>=500?'大奖！':big?'太棒了！':'中奖！')+`${w.t} +${w.p}`;
+    reels.forEach((r,i)=>{if(w.row!=='cherry2'||res[i]==='cherry')r.el.classList.add('win')});
+    const row=document.querySelector(`.pay div[data-r="${w.row}"]`);if(row)row.classList.add('hit');
+    fanfare(big);
+  }else{
+    m.textContent=st.left>0?'差一点，再来！':'';
+  }
+  if(st.score>best){best=st.score;try{localStorage.setItem('slot-best',best)}catch(e){}}
+  render();
+  if(st.left<=0){setTimeout(gameOver,700);return}
+  if(auto)setTimeout(spin,w.p?900:350);
+}
+
+function gameOver(){
+  auto=false;$('auto').setAttribute('aria-pressed','false');
+  $('final').textContent=st.score;
+  const wins=st.log.length;
+  $('overSub').textContent=`本局总积分 · 中奖 ${wins} 次`+(st.score>=best&&st.score>0?' · 新纪录！':'');
+  $('msg').textContent='本次 100 次已用完';
+  $('over').hidden=false;$('closeOver').focus();
+}
+
+$('spin').addEventListener('click',spin);
+$('auto').addEventListener('click',()=>{
+  auto=!auto;$('auto').setAttribute('aria-pressed',auto);
+  if(auto)spin();
+});
+$('sound').addEventListener('click',()=>{
+  sound=!sound;$('sound').setAttribute('aria-pressed',sound);
+  $('sound').textContent='声音 '+(sound?'开':'关');
+});
+$('closeOver').addEventListener('click',()=>{$('over').hidden=true});
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();spin()}
+});
+
+function start(data){
+  if(data&&typeof data.left==='number')st=Object.assign(st,data);
+  setStatic();render();
+  if(st.left<=0)gameOver();
+}
+if(hot)hot.snapshot&&hot.snapshot(()=>st);
+hot&&hot.ready?hot.ready(start):start((hot&&hot.data)||{});
+}
+</script>
+
+</html>
+
+<a href="../../" style="position:fixed;left:12px;bottom:12px;z-index:9999;background:#1f6f5c;color:#fff;padding:6px 12px;border-radius:999px;font:14px/1.4 -apple-system,'PingFang SC','Microsoft YaHei',sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.25)">← 返回知新学习站</a>
