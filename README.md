@@ -112,3 +112,12 @@ Supabase 自带邮件只适合测试。需要“忘记密码”邮件稳定送�
 ## 访问速度说明
 
 GitHub Pages 和 Supabase 在中国大陆一般能访问，但个别地区、个别时段可能较慢。需要时可以把同一套文件免费部署到 Cloudflare Pages 或 Netlify 作为备用地址（不需要改代码）。
+
+## 自动同步原仓库的最新版本
+
+`catalog.json` 里写了 `"source": "jayjieliang/仓库名"` 的页面，会由 GitHub Actions 每小时自动从原仓库拉取最新的 `index.html`，并自动加上作品信息条；“作品完成时间”会更新为原仓库最后一次提交的日期。想立刻同步：仓库 Actions 页面 → 同步学习页面 → Run workflow。
+
+- 公开的原仓库：不需要任何设置。
+- 私有的原仓库（目前是 gpu-explainer、slot-machine）：二选一
+  1. 把原仓库改为 Public；或
+  2. 在 https://github.com/settings/personal-access-tokens/new 创建一个 fine-grained token（Repository access 选这几个原仓库，Permissions → Contents 设为 Read-only），然后在 xuexi-site 仓库 Settings → Secrets and variables → Actions → New repository secret，名字填 `SYNC_TOKEN`，值填这个 token。

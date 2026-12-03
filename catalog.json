@@ -17,7 +17,9 @@
       "author": "Jay Liang",
       "completed": "2026-12-01",
       "published": "2026-12-01",
-      "location": "Fremont, California"
+      "location": "Fremont, California",
+      "source": "jayjieliang/gpu-explainer",
+      "sourceCommit": "d8e951a"
     },
     {
       "id": "slot-machine",
@@ -35,7 +37,9 @@
       "author": "Jay Liang",
       "completed": "2026-12-01",
       "published": "2026-12-02",
-      "location": "Fremont, California"
+      "location": "Fremont, California",
+      "source": "jayjieliang/slot-machine",
+      "sourceCommit": "bd2546a"
     },
     {
       "id": "mcu-ipc",
@@ -54,7 +58,8 @@
       "author": "Jay Liang",
       "completed": "2026-12-02",
       "published": "2026-12-02",
-      "location": "Fremont, California"
+      "location": "Fremont, California",
+      "source": "jayjieliang/mcu-ipc-site"
     },
     {
       "id": "quantum-linear-algebra",
@@ -73,7 +78,8 @@
       "author": "Jay Liang",
       "completed": "2026-12-02",
       "published": "2026-12-02",
-      "location": "Fremont, California"
+      "location": "Fremont, California",
+      "source": "jayjieliang/quantum-linear-algebra"
     }
   ]
 }
