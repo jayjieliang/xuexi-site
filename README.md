@@ -26,7 +26,9 @@
 ## 添加一个学习页面（“check in”）
 
 1. 在 `pages/` 下新建文件夹，名字用英文或拼音，例如 `pages/fractions/`。
-2. 把设计好的网页放进去，命名为 `index.html`（单文件 HTML 最省事）。
+2. 把设计好的网页放进去，命名为 `index.html`（单文件 HTML 最省事），并在 `</body>` 前加一行：
+   `<script src="../../assets/page-info.js" data-id="fractions"></script>`
+   它会自动加上“返回知新学习站”按钮，以及作者、完成时间、上线时间、地点信息。
 3. 在 `catalog.json` 的 `pages` 里加一条：
 
 ```json
@@ -38,10 +40,15 @@
   "category": "数学",
   "tags": ["分数", "小学"],
   "level": "入门",
-  "added": "2026-12-10",
-  "icon": "🍕"
+  "icon": "🍕",
+  "author": "Jay Liang",
+  "completed": "2026-12-08",
+  "published": "2026-12-10",
+  "location": "Fremont, California"
 }
 ```
+
+`completed` 是作品完成时间（一般取原仓库最后一次提交的日期），`published` 是挂到本站的日期，都按加州时间。
 
 `url` 也可以填外部链接（以 `https://` 开头），卡片会在新标签页打开。
 

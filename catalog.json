@@ -13,8 +13,11 @@
         "交互演示"
       ],
       "level": "入门",
-      "added": "2026-12-02",
-      "icon": "🖥️"
+      "icon": "🖥️",
+      "author": "Jay Liang",
+      "completed": "2026-12-01",
+      "published": "2026-12-01",
+      "location": "Fremont, California"
     },
     {
       "id": "slot-machine",
@@ -28,8 +31,11 @@
         "小游戏"
       ],
       "level": "入门",
-      "added": "2026-12-03",
-      "icon": "🎰"
+      "icon": "🎰",
+      "author": "Jay Liang",
+      "completed": "2026-12-01",
+      "published": "2026-12-02",
+      "location": "Fremont, California"
     },
     {
       "id": "mcu-ipc",
@@ -44,8 +50,11 @@
         "RTOS"
       ],
       "level": "进阶",
-      "added": "2026-12-03",
-      "icon": "🔌"
+      "icon": "🔌",
+      "author": "Jay Liang",
+      "completed": "2026-12-02",
+      "published": "2026-12-02",
+      "location": "Fremont, California"
     },
     {
       "id": "quantum-linear-algebra",
@@ -60,8 +69,11 @@
         "交互演示"
       ],
       "level": "进阶",
-      "added": "2026-12-03",
-      "icon": "⚛️"
+      "icon": "⚛️",
+      "author": "Jay Liang",
+      "completed": "2026-12-02",
+      "published": "2026-12-02",
+      "location": "Fremont, California"
     }
   ]
 }

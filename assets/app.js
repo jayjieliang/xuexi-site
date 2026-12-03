@@ -38,7 +38,7 @@
   fetch("catalog.json", { cache: "no-cache" })
     .then((r) => r.json())
     .then((d) => {
-      pages = (d.pages || []).sort((a, b) => String(b.added).localeCompare(String(a.added)));
+      pages = (d.pages || []).sort((a, b) => String(b.published || "").localeCompare(String(a.published || "")));
       $("statPages").textContent = pages.length;
       $("statCats").textContent = new Set(pages.map((p) => p.category || "综合")).size;
       renderChips();
