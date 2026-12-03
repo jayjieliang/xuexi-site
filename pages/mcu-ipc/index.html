@@ -1,0 +1,1189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="多核MCU核间通信：以 STM32H7 双核为主线，从系统、硬件、软件三层讲解共享内存、硬件信号量、核间中断、Cache 一致性、环形队列与 OpenAMP/RPMsg。知新学习站免费学习页面。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>多核MCU核间通信</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical reference for professional MCU developers, read section by section
+   IDEA a chip reference manual: address maps, timing diagrams, state machines, register-level code
+   PICTURE dual-core architecture drawn large at the top; every subsection carries its own exact diagram
+   COLOUR white / near-black ground; M7 blue, CM4 orange, shared-memory green, HSEM violet, interrupt red used as a fixed legend
+   TYPE IBM Plex Sans (+ system CJK) for text, IBM Plex Mono for code and addresses
+   LAYOUT sticky top bar; left table of contents on wide screens; main column 980px; diagrams full column width, scrolling sideways on phones */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1115);--ink:light-dark(#14171c,#e5e8ed);--mute:light-dark(#596170,#9aa3b2);
+--line:light-dark(#d7dbe1,#2b313a);--panel:light-dark(#f4f6f8,#161a20);--codebg:#0e131a;
+--m7:light-dark(#1c5bd0,#73a5ff);--m7s:light-dark(#e7eefc,#16233a);
+--m4:light-dark(#cf520c,#ff9d60);--m4s:light-dark(#fdeee3,#33221a);
+--sh:light-dark(#1b7f45,#55d08f);--shs:light-dark(#e2f4e9,#122a1d);
+--hs:light-dark(#6a42c2,#ac91fb);--hss:light-dark(#efe9fb,#241d39);
+--ir:light-dark(#c42525,#ff6e6e);--irs:light-dark(#fde7e7,#371a1a);
+--ok:light-dark(#1b7f45,#55d08f);--bad:light-dark(#c42525,#ff6e6e)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{background:var(--bg);color:var(--ink);font:16px/1.7 "IBM Plex Sans","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;overflow-x:clip;margin:0}
+a{color:var(--m7)}
+code,pre,.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+p code,li code,td code{white-space:nowrap;font-size:.88em;background:var(--panel);border:1px solid var(--line);padding:0 .3em;border-radius:4px;overflow-wrap:anywhere}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:20px;padding:10px max(3vw,16px,env(safe-area-inset-right,0px)) 10px max(3vw,16px,env(safe-area-inset-left,0px))}
+.brand{font-weight:700;white-space:nowrap;font-size:15px;flex:none}
+.brand span{color:var(--mute);font-weight:500}
+.topnav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.topnav a{color:var(--ink);text-decoration:none;font-size:14px;padding:6px 10px;border-radius:6px;white-space:nowrap}
+.topnav a:hover{background:var(--panel)}
+.topnav a.on{background:var(--ink);color:var(--bg)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr);max-width:1280px;margin:0 auto;padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px))}
+@media(min-width:1100px){.wrap{grid-template-columns:230px minmax(0,1fr);gap:48px}}
+.toc{display:none}
+@media(min-width:1100px){.toc{display:block;position:sticky;top:72px;align-self:start;max-height:calc(100vh - 90px);overflow:auto;padding:28px 0;font-size:14px}}
+.toc a{display:block;color:var(--mute);text-decoration:none;padding:3px 0 3px 12px;border-left:2px solid var(--line);line-height:1.45}
+.toc a.l1{color:var(--ink);font-weight:600;margin-top:14px;padding-left:10px}
+.toc a.l2{padding-left:22px}
+.toc a.on{border-left-color:var(--m7);color:var(--m7)}
+main{max-width:980px;padding-bottom:80px}
+.hero{padding:36px 0 8px}
+h1{font-size:clamp(32px,4.6vw,48px);line-height:1.1;letter-spacing:-.02em;margin:0 0 14px;font-weight:700}
+.lede{font-size:18px;color:var(--mute);max-width:52em;margin:0 0 20px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;margin:6px 0 4px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1.5px solid}
+h2{font-size:clamp(28px,3.4vw,38px);line-height:1.15;letter-spacing:-.02em;margin:0 0 10px}
+h3{font-size:22px;line-height:1.3;margin:44px 0 10px;letter-spacing:-.01em}
+h4{font-size:17px;margin:26px 0 6px}
+.layer{border-top:3px solid var(--ink);margin-top:64px;padding-top:24px}
+.layer-head{display:grid;gap:6px 32px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:800px){.layer-head{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+.layer-tag{font-size:14px;color:var(--mute);font-weight:600}
+.layer-sum{color:var(--mute);margin:4px 0 0}
+.sub{border-top:1px solid var(--line);margin-top:48px;padding-top:18px}
+.sub-tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);margin-bottom:8px}
+p{margin:0 0 14px;max-width:46em}
+ul,ol{max-width:46em;padding-left:1.3em}
+li{margin:4px 0}
+.dia{overflow-x:auto;margin:18px 0 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px}
+.dia svg{display:block;width:100%;height:auto}
+.cap{font-size:14px;color:var(--mute);margin:0 0 22px}
+.cap b{color:var(--ink)}
+svg text{font-family:"IBM Plex Sans","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;fill:var(--ink)}
+svg .mono{font-family:"IBM Plex Mono",Menlo,monospace;font-size:13px}
+svg .tb{font-weight:600}
+svg .tm{fill:var(--mute);font-size:13px}
+svg .tc{text-anchor:middle}
+svg .te{text-anchor:end}
+svg .halo{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.bx{fill:var(--panel);stroke:var(--line);stroke-width:1.2}
+.bx-m7{fill:var(--m7s);stroke:var(--m7);stroke-width:1.5}
+.bx-m4{fill:var(--m4s);stroke:var(--m4);stroke-width:1.5}
+.bx-sh{fill:var(--shs);stroke:var(--sh);stroke-width:1.5}
+.bx-hs{fill:var(--hss);stroke:var(--hs);stroke-width:1.5}
+.bx-ir{fill:var(--irs);stroke:var(--ir);stroke-width:1.5}
+.bx-w{fill:var(--bg);stroke:var(--line);stroke-width:1.2}
+.ln{stroke:var(--ink);stroke-width:1.6;fill:none}
+.ln-m7{stroke:var(--m7);stroke-width:2;fill:none}
+.ln-m4{stroke:var(--m4);stroke-width:2;fill:none}
+.ln-sh{stroke:var(--sh);stroke-width:2;fill:none}
+.ln-hs{stroke:var(--hs);stroke-width:2;fill:none}
+.ln-ir{stroke:var(--ir);stroke-width:2;fill:none}
+.dash{stroke-dasharray:6 5}
+.life{stroke:var(--line);stroke-width:1.5;stroke-dasharray:5 5}
+.c-m7{fill:var(--m7)}.c-m4{fill:var(--m4)}.c-sh{fill:var(--sh)}.c-hs{fill:var(--hs)}.c-ir{fill:var(--ir)}.c-ok{fill:var(--ok)}.c-bad{fill:var(--bad)}
+.code{position:relative;margin:14px 0 18px;border-radius:10px;background:var(--codebg);color:#d6dde8;overflow:hidden}
+.code .fn{font:500 12.5px/1 "IBM Plex Mono",monospace;color:#8a96a8;padding:10px 16px 0}
+.code pre{margin:0;padding:10px 16px 14px;overflow-x:auto;font-size:13.5px;line-height:1.65}
+.k{color:#ff7b8a}.ty{color:#7cc4ff}.cm{color:#7d8a9c;font-style:italic}.nu{color:#f5c26b}.pp{color:#c49bff}.fx{color:#8de0b4}
+.src{font-size:12.5px;font-weight:600;padding:2px 8px;border-radius:99px;margin-left:8px;vertical-align:2px;white-space:nowrap}
+.src.pdf{background:var(--shs);color:var(--sh)}
+.src.ext{background:var(--hss);color:var(--hs)}
+.scroll{overflow-x:auto;margin:14px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:600;border-bottom:2px solid var(--ink);white-space:nowrap}
+.callout{border-left:4px solid var(--m7);background:var(--panel);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0 20px;max-width:46em}
+.callout.warn{border-left-color:var(--ir)}
+.callout.ok{border-left-color:var(--sh)}
+.callout p:last-child{margin:0}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin:14px 0}
+@media(min-width:760px){.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--bg)}
+.card h4{margin:0 0 6px}
+.card p,.card ul{margin:0;font-size:15px}
+.mm{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:16px 0 8px;font-size:15px}
+.mm div{padding:10px 14px;border-bottom:1px solid var(--line)}
+.mm .a{font-family:"IBM Plex Mono",monospace;font-size:13.5px;white-space:nowrap;color:var(--mute);border-right:1px solid var(--line)}
+.mm .r b{display:block}
+.mm .r span{font-size:14px;color:var(--mute)}
+.mm .m7{background:var(--m7s);box-shadow:inset 4px 0 var(--m7)}
+.mm .m4{background:var(--m4s);box-shadow:inset 4px 0 var(--m4)}
+.mm .sh{background:var(--shs);box-shadow:inset 4px 0 var(--sh)}
+.ring-tool{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;border:1px solid var(--line);border-radius:12px;padding:16px;margin:18px 0}
+@media(min-width:760px){.ring-tool{grid-template-columns:340px minmax(0,1fr)}}
+.ring-tool svg{width:100%;max-width:340px;height:auto;display:block;margin:0 auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+button{font:inherit;font-size:14px;padding:9px 14px;min-height:40px;border-radius:8px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--panel)}
+button:focus-visible{outline:3px solid var(--m7);outline-offset:2px}
+button.p{background:var(--ink);color:var(--bg)}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:8px;margin-bottom:12px}
+.stat div{background:var(--panel);border-radius:8px;padding:8px 10px}
+.stat small{display:block;color:var(--mute);font-size:13px}
+.stat b{font-family:"IBM Plex Mono",monospace;font-size:15px;white-space:nowrap}
+.log{font-family:"IBM Plex Mono",monospace;font-size:13px;background:var(--panel);border-radius:8px;padding:10px 12px;height:150px;overflow:auto;line-height:1.6}
+.log .ir{color:var(--ir)}.log .bad{color:var(--bad)}.log .ok{color:var(--ok)}
+.chk{list-style:none;padding:0;max-width:none;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+@media(min-width:760px){.chk{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.chk li{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0;font-size:15px}
+.chk li b{display:block;margin-bottom:2px}
+.chk .lv{font-size:12.5px;font-weight:600;color:var(--mute)}
+footer{border-top:1px solid var(--line);margin-top:60px;padding-top:18px;font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13.5px}th,td{padding:7px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:6em minmax(0,1fr);gap:10px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px}.brand span{display:none}}
+@media(prefers-reduced-motion:no-preference){.flash{animation:fl .8s ease-out}@keyframes fl{0%{opacity:1}100%{opacity:0}}}
+</style>
+</head>
+<body>
+<a href="../../" style="position:fixed;left:12px;bottom:12px;z-index:9999;background:#1f6f5c;color:#fff;padding:6px 12px;border-radius:999px;font:14px/1.4 -apple-system,'PingFang SC','Microsoft YaHei',sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.25)">← 返回知新学习站</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--ink)"/></marker>
+<marker id="a7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--m7)"/></marker>
+<marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--m4)"/></marker>
+<marker id="as" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--sh)"/></marker>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--hs)"/></marker>
+<marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--ir)"/></marker>
+</defs></svg>
+
+<header class="top">
+  <div class="brand">核间通信 <span>· 多核 MCU 参考</span></div>
+  <nav class="topnav" id="topnav">
+    <a href="#overview">总览</a>
+    <a href="#system">系统层次</a>
+    <a href="#hardware">硬件层次</a>
+    <a href="#software">软件层次</a>
+    <a href="#sw-system">对接系统</a>
+    <a href="#sw-module">对接模块</a>
+    <a href="#sw-driver">对接底层驱动</a>
+    <a href="#sw-proto">协议标准</a>
+    <a href="#checklist">检查清单</a>
+  </nav>
+</header>
+
+<div class="wrap">
+<aside class="toc" id="toc">
+  <a class="l1" href="#overview">总览</a>
+  <a class="l1" href="#system">一、系统层次</a>
+  <a href="#sys-why">三件套分工</a>
+  <a href="#sys-arch">系统架构</a>
+  <a href="#sys-ctrl">控制流：启动时序</a>
+  <a href="#sys-data">数据流：一条消息的旅程</a>
+  <a href="#sys-state">系统状态机</a>
+  <a class="l1" href="#hardware">二、硬件层次</a>
+  <a href="#hw-map">地址映射</a>
+  <a href="#hw-cache">共享内存与 Cache</a>
+  <a href="#hw-hsem">硬件信号量 HSEM</a>
+  <a href="#hw-irq">核间中断与门铃</a>
+  <a href="#hw-order">内存序与屏障</a>
+  <a class="l1" href="#software">三、软件层次</a>
+  <a href="#sw-stack">软件分层总图</a>
+  <a class="l2" href="#sw-system">3.1 对接系统</a>
+  <a class="l2" href="#sw-module">3.2 对接模块</a>
+  <a class="l2" href="#sw-driver">3.3 对接底层驱动</a>
+  <a class="l2" href="#sw-proto">3.4 通讯标准与协议</a>
+  <a class="l1" href="#checklist">四、检查清单</a>
+</aside>
+
+<main>
+<section class="hero" id="overview">
+  <h1>多核 MCU 核间通信：<br>系统、硬件、软件三层拆解</h1>
+  <p class="lede">单核跑到极限时，分核是常见出路。但两个核之间的通信要靠三样硬件配合完成：<b>共享内存放数据，硬件信号量决定谁能改共享结构，核间中断告诉对端什么时候去读</b>。少了任何一个都要靠软件补，而软件补出来的原子性和时序往往不可靠。本站以 STM32H7（Cortex‑M7 + Cortex‑M4）为主线，逐层分解架构、控制流、数据流与状态机。</p>
+  <div class="legend">
+    <span><i style="background:var(--m7s);border-color:var(--m7)"></i>Cortex‑M7 主核</span>
+    <span><i style="background:var(--m4s);border-color:var(--m4)"></i>Cortex‑M4 协处理核</span>
+    <span><i style="background:var(--shs);border-color:var(--sh)"></i>共享内存 / 数据</span>
+    <span><i style="background:var(--hss);border-color:var(--hs)"></i>硬件信号量 HSEM</span>
+    <span><i style="background:var(--irs);border-color:var(--ir)"></i>核间中断 / 门铃</span>
+  </div>
+  <div class="dia"><svg viewBox="0 0 1000 400" style="min-width:760px" role="img" aria-label="双核 MCU 核间通信总体架构">
+    <rect class="bx-m7" x="20" y="30" width="250" height="345" rx="12"/>
+    <text class="tb" x="40" y="62" style="font-size:17px">Cortex‑M7 · 主核</text>
+    <text class="tm" x="40" y="84">480 MHz · L1 I/D Cache 16 KB</text>
+    <rect class="bx-w" x="40" y="102" width="210" height="44" rx="6"/><text x="145" y="129" class="tc">业务任务 / 服务</text>
+    <rect class="bx-sh" x="40" y="156" width="210" height="44" rx="6"/><text x="145" y="183" class="tc">IPC 模块 send / recv</text>
+    <rect class="bx-hs" x="40" y="210" width="210" height="44" rx="6"/><text x="145" y="237" class="tc">端口驱动 notify / hsem</text>
+    <rect class="bx-w" x="40" y="264" width="210" height="44" rx="6"/><text x="145" y="291" class="tc">L1 D‑Cache（需 MPU 处理）</text>
+    <rect class="bx-w" x="40" y="318" width="210" height="44" rx="6"/><text x="145" y="345" class="tc">私有 RAM：DTCM / AXI</text>
+
+    <rect class="bx-m4" x="730" y="30" width="250" height="345" rx="12"/>
+    <text class="tb" x="750" y="62" style="font-size:17px">Cortex‑M4 · 协处理核</text>
+    <text class="tm" x="750" y="84">240 MHz · 无数据 Cache</text>
+    <rect class="bx-w" x="750" y="102" width="210" height="44" rx="6"/><text x="855" y="129" class="tc">业务任务 / 服务</text>
+    <rect class="bx-sh" x="750" y="156" width="210" height="44" rx="6"/><text x="855" y="183" class="tc">IPC 模块 send / recv</text>
+    <rect class="bx-hs" x="750" y="210" width="210" height="44" rx="6"/><text x="855" y="237" class="tc">端口驱动 notify / hsem</text>
+    <rect class="bx-w" x="750" y="264" width="210" height="44" rx="6"/><text x="855" y="291" class="tc">私有 RAM：0x1000_0000</text>
+    <rect class="bx-w" x="750" y="318" width="210" height="44" rx="6"/><text x="855" y="345" class="tc">Flash：0x0810_0000</text>
+
+    <rect class="bx-sh" x="330" y="30" width="340" height="176" rx="12"/>
+    <text class="tb" x="346" y="56">共享内存 SRAM4 · 0x3800_0000</text>
+    <text class="tm" x="346" y="76">放数据 · 承载百字节到 MB</text>
+    <rect class="bx-w" x="346" y="88" width="308" height="30" rx="5"/><text x="500" y="108" class="tc mono">ShareCtrl_t magic·version·ready</text>
+    <rect class="bx-w" x="346" y="126" width="308" height="34" rx="5"/>
+    <text x="356" y="148" style="font-size:13px">队列 M7→CM4</text>
+    <g id="cells1"></g>
+    <rect class="bx-w" x="346" y="166" width="308" height="34" rx="5"/>
+    <text x="356" y="188" style="font-size:13px">队列 CM4→M7</text>
+    <g id="cells2"></g>
+
+    <rect class="bx-hs" x="330" y="222" width="340" height="70" rx="12"/>
+    <text class="tb" x="346" y="250">硬件信号量 HSEM × 32</text>
+    <text class="tm" x="346" y="274">解决“谁能改共享结构”· 不承载数据</text>
+
+    <rect class="bx-ir" x="330" y="306" width="340" height="69" rx="12"/>
+    <text class="tb" x="346" y="334">核间中断 · 门铃</text>
+    <text class="tm" x="346" y="357">解决“什么时候去读”· 只做门铃</text>
+
+    <path class="ln-m7" marker-end="url(#a7)" d="M270 143H342"/><text x="306" y="136" class="tc tm">写</text>
+    <path class="ln-m4" marker-end="url(#a4)" d="M658 143H726"/><text x="694" y="136" class="tc tm">读</text>
+    <path class="ln-m4" marker-end="url(#a4)" d="M730 183H658"/><text x="694" y="176" class="tc tm">写</text>
+    <path class="ln-m7" marker-end="url(#a7)" d="M342 183H274"/><text x="306" y="176" class="tc tm">读</text>
+    <path class="ln-hs" marker-end="url(#ah)" marker-start="url(#ah)" d="M274 257H326"/>
+    <path class="ln-hs" marker-end="url(#ah)" marker-start="url(#ah)" d="M674 257H726"/>
+    <path class="ln-ir" marker-end="url(#ai)" marker-start="url(#ai)" d="M274 340H326"/>
+    <path class="ln-ir" marker-end="url(#ai)" marker-start="url(#ai)" d="M674 340H726"/>
+  </svg></div>
+  <p class="cap"><b>总体架构。</b>两颗核各自独立编译、独立运行，只在三处相遇：共享 SRAM 中的控制块与两条单向环形队列、32 个硬件信号量、双向门铃中断。全双工通信需要两条 SPSC 队列，每条只有一个生产者和一个消费者。</p>
+
+  <div class="grid2">
+    <div class="card"><h4>本站怎么读</h4><p><b>系统层次</b>回答“整体怎么协作”；<b>硬件层次</b>回答“芯片给了什么、边界在哪里”；<b>软件层次</b>按依赖方向拆成三块：对接系统（启动、链接、RTOS）、对接模块（协议与 API）、对接底层驱动（端口层）。</p></div>
+    <div class="card"><h4>内容来源标注</h4><p><span class="src pdf">原文</span> 表示直接来自参考文章《多核MCU的核间通信设计》的设计与代码；<span class="src ext">扩展</span> 表示本站补充的工程实践（心跳、全双工、Cache 维护、丢失唤醒等）。寄存器细节请以所用芯片参考手册为准。</p></div>
+  </div>
+</section>
+
+<!-- ======================= 系统层次 ======================= -->
+<section class="layer" id="system">
+  <div class="layer-head">
+    <div><div class="layer-tag">第一层</div><h2>系统层次：两颗核如何成为一个系统</h2></div>
+    <p class="layer-sum">先看全貌：职责如何划分、谁先启动、一条消息从哪里来到哪里去、整个链路处在什么状态。这一层不碰寄存器，只建立正确的心智模型。</p>
+  </div>
+
+  <div class="sub" id="sys-why">
+    <h3>1.1 三件套：数据、互斥、通知各管一件事 <span class="src pdf">原文</span></h3>
+    <p>核间通信的全部问题可以归结成三个问题：数据放在哪里、谁有权修改共享结构、对方什么时候知道该去读。硬件分别给出了三种机制，它们<b>正交</b>，不能互相替代。</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>机制</th><th>作用</th><th>典型实现</th><th>承载的数据量</th></tr></thead>
+      <tbody>
+        <tr><td data-l="机制"><b>共享内存</b></td><td data-l="作用">两核都能访问的一块 SRAM</td><td data-l="典型实现">AXI SRAM、SRAM4、专用 IPC RAM</td><td data-l="数据量">大，几百字节到几 MB</td></tr>
+        <tr><td data-l="机制"><b>硬件信号量</b></td><td data-l="作用">跨核原子互斥</td><td data-l="典型实现">STM32 HSEM、RP2040 硬件 spinlock</td><td data-l="数据量">不承载数据</td></tr>
+        <tr><td data-l="机制"><b>核间中断</b></td><td data-l="作用">通知对端“有事发生”</td><td data-l="典型实现">SEV、EXTI 软件触发、IPCC、Mailbox</td><td data-l="数据量">不承载数据，只做门铃</td></tr>
+      </tbody></table></div>
+    <h4>为什么不能照搬 Linux 的 IPC 思路</h4>
+    <p>Linux 进程间通信同样讲共享内存加信号量，但那是同一颗核、同一个 MMU 页表映射下的两个进程，原子性由内核的 futex 或 POSIX 信号量保证。双核 MCU 没有这层支撑：两颗核可能运行不同的固件、不同的编译器，甚至不同的字节序配置，同步原语必须落到硬件指令上（LDREX/STREX 或 HSEM）。</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>维度</th><th>Linux 进程间</th><th>双核 MCU 核间</th></tr></thead>
+      <tbody>
+        <tr><td data-l="维度">地址空间</td><td data-l="Linux">同一内核管理，页表映射</td><td data-l="MCU">两份独立链接的镜像，只能约定物理地址</td></tr>
+        <tr><td data-l="维度">原子性来源</td><td data-l="Linux">内核 futex / POSIX 信号量</td><td data-l="MCU">硬件：HSEM、spinlock、LDREX/STREX</td></tr>
+        <tr><td data-l="维度">缓存一致性</td><td data-l="Linux">SMP 硬件一致性</td><td data-l="MCU">通常不一致（M7 有 D‑Cache，M4 没有）</td></tr>
+        <tr><td data-l="维度">编译工具链</td><td data-l="Linux">同一 ABI</td><td data-l="MCU">可能不同编译器、不同对齐与打包规则</td></tr>
+        <tr><td data-l="维度">唤醒机制</td><td data-l="Linux">调度器</td><td data-l="MCU">核间中断 + 本核 RTOS 或主循环</td></tr>
+      </tbody></table></div>
+  </div>
+
+  <div class="sub" id="sys-arch">
+    <h3>1.2 系统架构：主从分工与资源归属</h3>
+    <p>典型的非对称多处理（AMP）结构：M7 是主核，负责上电引导、时钟与电源、共享区初始化和 CM4 的生命周期；CM4 是协处理核，专注实时外设或通信协议栈。所有资源分为三类：</p>
+    <div class="grid2">
+      <div class="card"><h4>私有资源</h4><p>各自的 Flash 镜像、向量表、栈、堆、私有 RAM。另一方<b>不得访问</b>，链接脚本必须保证地址不重叠。</p></div>
+      <div class="card"><h4>共享资源</h4><p>共享 SRAM 中的控制块和队列；HSEM；门铃中断。访问规则由协议约定，而不是由编译器保证。</p></div>
+      <div class="card"><h4>被仲裁的外设</h4><p>RCC、GPIO 端口、电源域等两核都可能写的寄存器。修改前用 HSEM 加锁，ST 的 HAL 在双核芯片上也是这么做的。</p></div>
+      <div class="card"><h4>生命周期控制</h4><p>CM4 的复位、启动地址、重新启动只由 M7 控制。这让“谁对系统负责”变得唯一。<span class="src ext">扩展</span></p></div>
+    </div>
+  </div>
+
+  <div class="sub" id="sys-ctrl">
+    <h3>1.3 控制流：双核启动时序 <span class="src pdf">原文</span></h3>
+    <p>以 H7 为例，上电时只有 M7 在跑，M4 被硬件保持在复位或等待状态。M7 要把 CM4 的固件放到指定地址、配好向量表，<b>先初始化控制块，再释放 CM4</b>。在释放复位之前把共享区写好，是避免竞态最省事的做法。</p>
+    <div class="dia"><svg viewBox="0 0 860 590" style="min-width:720px" role="img" aria-label="双核启动时序图">
+      <rect class="bx-m7" x="60" y="16" width="180" height="40" rx="6"/><text class="tb tc" x="150" y="42">Cortex‑M7</text>
+      <rect class="bx-sh" x="340" y="16" width="180" height="40" rx="6"/><text class="tb tc" x="430" y="42">共享区 SRAM4</text>
+      <rect class="bx-m4" x="620" y="16" width="180" height="40" rx="6"/><text class="tb tc" x="710" y="42">Cortex‑M4</text>
+      <path class="life" d="M150 56V575M430 56V575M710 56V575"/>
+      <rect x="704" y="60" width="12" height="230" style="fill:var(--line)"/>
+      <text class="tm halo" x="722" y="160">复位 / WFE</text>
+      <circle cx="150" cy="96" r="6" class="c-m7"/>
+      <text class="halo" x="166" y="101">① 上电，只有 M7 在跑；CM4 被硬件保持</text>
+      <circle cx="150" cy="146" r="6" class="c-m7"/>
+      <text class="halo" x="166" y="151">② 设置 CM4 启动地址 = <tspan class="mono">0x0810_0000</tspan>（选项字节 / RCC）</text>
+      <path class="ln-m7" marker-end="url(#a7)" d="M150 205H424"/>
+      <text class="halo tc" x="290" y="196">③ share_init()</text>
+      <text class="tm halo" x="440" y="200">magic / version / 清队列 / cm4_ready=0</text>
+      <path class="ln-ir" marker-end="url(#ai)" d="M150 262H704"/>
+      <text class="halo tc" x="430" y="252">④ __SEV() 唤醒 WFE；HAL_RCCEx_EnableBootCore(RCC_BOOT_C2)</text>
+      <circle cx="710" cy="318" r="6" class="c-m4"/>
+      <text class="halo te" x="696" y="314">⑤ 取 MSP 与复位向量；SCB-&gt;VTOR = 0x0810_0000</text>
+      <path class="ln-m4" marker-end="url(#a4)" d="M436 372H704"/>
+      <text class="halo tc" x="570" y="362">⑥ 读控制块，校验 magic / version</text>
+      <path class="ln-m4" marker-end="url(#a4)" d="M710 426H436"/>
+      <text class="halo tc" x="570" y="416">⑦ cm4_ready = SHARE_READY_MAGIC</text>
+      <path class="ln-m7 dash" marker-end="url(#a7)" d="M424 476H156"/>
+      <text class="halo tc mono" x="290" y="466">⑧ while(cm4_ready != MAGIC) __DMB();</text>
+      <rect class="bx-sh" x="60" y="520" width="740" height="44" rx="8"/>
+      <text class="tb tc" x="430" y="548">⑨ LINK_UP：双方开始经环形队列收发</text>
+    </svg></div>
+    <p class="cap"><b>启动时序。</b>关键在第③步早于第④步：CM4 第一次读共享区时，控制块已经是完整、可校验的状态，不需要任何锁。</p>
+    <div class="code"><div class="fn">cm7_boot.c <span class="src pdf">原文</span></div><pre><code>// CM7 侧：释放 CM4，向量表地址必须按 128 字节以上对齐
+#define CM4_IMAGE_BASE   0x08100000u    // CM4 固件在 Flash 的起始地址
+
+void cm4_boot(void)
+{
+    // 选项字节里的 CM4 BOOT_ADD1 指向向量表；也可由 RCC 寄存器配置
+    // 向量表首字是 MSP 初值，次字是复位向量，二者由链接脚本保证
+    // BOOT 地址必须在释放复位之前写好，具体寄存器各型号不同
+    board_set_cm4_boot_address(CM4_IMAGE_BASE);
+
+    share_init();                         // 先初始化控制块，再放核
+
+    __SEV();                              // 唤醒停在 WFE 的 CM4
+
+    // 若选项字节未使能 CM4 自启动，用 HAL 强制启动
+    HAL_RCCEx_EnableBootCore(RCC_BOOT_C2);
+
+    while (g_share-&gt;cm4_ready != SHARE_READY_MAGIC) {
+        __DMB();                          // 每轮重新从内存取值
+    }
+}</code></pre></div>
+    <div class="callout warn"><p><b>CM4 侧两件事不能漏：</b>VTOR 必须指向自己的向量表，否则中断全部跳到 M7 的向量表去；共享区在初始化完成前不能被访问。 <span class="src pdf">原文</span></p></div>
+    <div class="callout"><p><b>工程建议：</b>M7 的就绪等待应加超时（例如 100 ms），超时后进入故障状态并可重新复位 CM4，而不是永远自旋。见下文系统状态机。 <span class="src ext">扩展</span></p></div>
+  </div>
+
+  <div class="sub" id="sys-data">
+    <h3>1.4 数据流：一条消息从 M7 到 CM4 的完整旅程</h3>
+    <p>数据走共享内存，通知走门铃中断，两条路径分开。生产者写数据、发布 head、按需敲门铃；消费者在中断里只记一笔，在任务里把队列一次抽干。</p>
+    <div class="dia"><svg viewBox="0 0 1000 330" style="min-width:820px" role="img" aria-label="消息端到端数据流">
+      <rect x="0" y="14" width="1000" height="94" style="fill:var(--m7s)"/>
+      <rect x="0" y="118" width="1000" height="94" style="fill:var(--shs)"/>
+      <rect x="0" y="222" width="1000" height="94" style="fill:var(--m4s)"/>
+      <text class="tb" x="14" y="40" style="fill:var(--m7)">M7</text><text class="tm" x="14" y="60">生产者</text>
+      <text class="tb" x="14" y="144" style="fill:var(--sh)">SRAM4</text><text class="tm" x="14" y="164">共享队列</text>
+      <text class="tb" x="14" y="248" style="fill:var(--m4)">CM4</text><text class="tm" x="14" y="268">消费者</text>
+      <g>
+        <rect class="bx-w" x="120" y="38" width="150" height="48" rx="6"/><text class="tc" x="195" y="58">业务产生消息</text><text class="tc tm" x="195" y="77">命令 / 采样帧</text>
+        <rect class="bx-w" x="300" y="38" width="150" height="48" rx="6"/><text class="tc mono" x="375" y="58">ipc_send()</text><text class="tc tm" x="375" y="77">查满 · 查长度</text>
+        <rect class="bx-w" x="480" y="38" width="150" height="48" rx="6"/><text class="tc" x="555" y="58">memcpy 写 slot</text><text class="tc tm" x="555" y="77">长度头 + 载荷</text>
+        <rect class="bx-w" x="660" y="38" width="150" height="48" rx="6"/><text class="tc mono" x="735" y="58">DMB→head+1</text><text class="tc tm" x="735" y="77">→ DSB 发布</text>
+        <rect class="bx-ir" x="840" y="38" width="146" height="48" rx="6"/><text class="tc mono" x="913" y="58">ipc_doorbell()</text><text class="tc tm" x="913" y="77">空→非空才敲</text>
+      </g>
+      <path class="ln" marker-end="url(#a)" d="M270 62H296M450 62H476M630 62H656M810 62H836"/>
+      <rect class="bx-w" x="480" y="138" width="330" height="54" rx="6"/>
+      <g id="cells3"></g>
+      <text class="tc mono" x="645" y="185" style="font-size:12.5px">slots[head % 16] · head · tail</text>
+      <path class="ln-sh" marker-end="url(#as)" d="M555 86V134"/>
+      <path class="ln-sh" marker-end="url(#as)" d="M735 86V134"/>
+      <path class="ln-ir" marker-end="url(#ai)" d="M913 86V240"/>
+      <text class="tm halo" x="922" y="170">门铃</text>
+      <g>
+        <rect class="bx-ir" x="840" y="244" width="146" height="48" rx="6"/><text class="tc mono" x="913" y="264">IPC_IRQHandler</text><text class="tc tm" x="913" y="283">清门铃 · 置 pending</text>
+        <rect class="bx-w" x="660" y="244" width="150" height="48" rx="6"/><text class="tc" x="735" y="264">处理任务被唤醒</text><text class="tc tm" x="735" y="283">先清 pending</text>
+        <rect class="bx-w" x="480" y="244" width="150" height="48" rx="6"/><text class="tc mono" x="555" y="264">ipc_recv()</text><text class="tc tm" x="555" y="283">见新 head→DMB→读</text>
+        <rect class="bx-w" x="300" y="244" width="150" height="48" rx="6"/><text class="tc mono" x="375" y="264">DMB→tail+1</text><text class="tc tm" x="375" y="283">归还槽位</text>
+        <rect class="bx-w" x="120" y="244" width="150" height="48" rx="6"/><text class="tc" x="195" y="264">按类型分发</text><text class="tc tm" x="195" y="283">循环读到空</text>
+      </g>
+      <path class="ln" marker-end="url(#a)" d="M840 268H814M660 268H634M480 268H454M300 268H274"/>
+      <path class="ln-sh" marker-end="url(#as)" d="M555 192V240"/>
+      <path class="ln-m4" marker-end="url(#a4)" d="M375 244V210Q375 166 474 166"/>
+    </svg></div>
+    <p class="cap"><b>数据流。</b>绿色是数据与指针在共享内存中的流动，红色是唯一的中断路径。head 只由生产者写，tail 只由消费者写，因此单生产者单消费者（SPSC）不需要锁。</p>
+  </div>
+
+  <div class="sub" id="sys-state">
+    <h3>1.5 系统状态：双核链路的生命周期状态机 <span class="src ext">扩展</span></h3>
+    <p>原文给出了正常启动路径；工程上还需要定义异常路径：CM4 迟迟不就绪、运行中失联、两侧固件版本不匹配。把这些写成显式状态机，能让主核的处理逻辑有据可依。</p>
+    <div class="dia"><svg viewBox="0 0 900 410" style="min-width:740px" role="img" aria-label="双核链路状态机">
+      <g>
+        <rect class="bx" x="20" y="40" width="160" height="58" rx="29"/><text class="tc tb" x="100" y="66">上电复位</text><text class="tc tm mono" x="100" y="86">POWER_ON</text>
+        <rect class="bx-m7" x="250" y="40" width="160" height="58" rx="29"/><text class="tc tb" x="330" y="66">M7 引导</text><text class="tc tm mono" x="330" y="86">M7_BOOT</text>
+        <rect class="bx-sh" x="480" y="40" width="160" height="58" rx="29"/><text class="tc tb" x="560" y="66">初始化共享区</text><text class="tc tm mono" x="560" y="86">SHARE_INIT</text>
+        <rect class="bx-m4" x="710" y="40" width="170" height="58" rx="29"/><text class="tc tb" x="795" y="66">等待 CM4 就绪</text><text class="tc tm mono" x="795" y="86">WAIT_READY</text>
+        <rect class="bx-sh" x="710" y="270" width="170" height="58" rx="29" style="stroke-width:3"/><text class="tc tb" x="795" y="296">链路运行</text><text class="tc tm mono" x="795" y="316">LINK_UP</text>
+        <rect class="bx-hs" x="480" y="270" width="160" height="58" rx="29"/><text class="tc tb" x="560" y="296">重同步</text><text class="tc tm mono" x="560" y="316">RESYNC</text>
+        <rect class="bx-ir" x="250" y="270" width="160" height="58" rx="29"/><text class="tc tb" x="330" y="296">故障隔离</text><text class="tc tm mono" x="330" y="316">FAULT</text>
+      </g>
+      <path class="ln" marker-end="url(#a)" d="M180 69H246M410 69H476M640 69H706"/>
+      <text class="tc tm" x="215" y="30">复位释放</text>
+      <text class="tc tm" x="445" y="30">时钟就绪</text>
+      <text class="tc tm" x="675" y="30">释放 CM4</text>
+      <path class="ln" marker-end="url(#a)" d="M820 98V266"/>
+      <text class="tm" x="828" y="180">cm4_ready</text><text class="tm" x="828" y="198">== MAGIC</text>
+      <path class="ln-ir" marker-end="url(#ai)" d="M760 98L380 266"/>
+      <text class="halo" x="560" y="170" style="fill:var(--ir)">超时 / magic 校验失败</text>
+      <path class="ln-hs" marker-end="url(#ah)" d="M710 299H644"/>
+      <text class="tc tm" x="676" y="350">心跳丢失</text><text class="tc tm" x="676" y="368">版本不符</text>
+      <path class="ln-hs" marker-end="url(#ah)" d="M540 270V102"/>
+      <text class="te tm halo" x="532" y="200">复位 CM4</text><text class="te tm halo" x="532" y="218">统一清 HSEM</text>
+      <path class="ln-hs" marker-end="url(#ah)" d="M410 299H476"/>
+      <text class="tc tm" x="444" y="350">重试</text>
+      <path class="ln" marker-end="url(#a)" d="M770 328C770 392 850 392 850 332"/>
+      <text class="tc tm" x="810" y="404">收发 / 心跳</text>
+      <text class="tc tm" x="330" y="352">重试耗尽：M7 单核降级</text>
+    </svg></div>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>状态</th><th>进入条件</th><th>本状态行为</th><th>退出条件</th></tr></thead>
+      <tbody>
+        <tr><td data-l="状态"><code>SHARE_INIT</code></td><td data-l="进入">M7 时钟、MPU 配置完成；或从 RESYNC 回来</td><td data-l="行为">写 magic/version，清零 head/tail，<code>cm4_ready=0</code>，DSB</td><td data-l="退出">释放 CM4</td></tr>
+        <tr><td data-l="状态"><code>WAIT_READY</code></td><td data-l="进入">CM4 被释放</td><td data-l="行为">M7 带超时轮询 <code>cm4_ready</code>，期间不访问队列</td><td data-l="退出">就绪 → LINK_UP；超时 → FAULT</td></tr>
+        <tr><td data-l="状态"><code>LINK_UP</code></td><td data-l="进入">双方握手完成</td><td data-l="行为">正常收发；周期心跳计数器自增</td><td data-l="退出">心跳停止或协议版本不符 → RESYNC</td></tr>
+        <tr><td data-l="状态"><code>RESYNC</code></td><td data-l="进入">链路异常</td><td data-l="行为">停发新消息，复位 CM4，清理 HSEM 悬挂锁</td><td data-l="退出">回到 SHARE_INIT 重新握手</td></tr>
+        <tr><td data-l="状态"><code>FAULT</code></td><td data-l="进入">就绪超时、反复重同步失败</td><td data-l="行为">记录故障码，限次重试，最终 M7 单核降级运行</td><td data-l="退出">重试 → RESYNC</td></tr>
+      </tbody></table></div>
+  </div>
+</section>
+
+<!-- ======================= 硬件层次 ======================= -->
+<section class="layer" id="hardware">
+  <div class="layer-head">
+    <div><div class="layer-tag">第二层</div><h2>硬件层次：芯片给了什么，边界在哪里</h2></div>
+    <p class="layer-sum">软件协议的每一条规则，都对应一个硬件事实：地址如何映射、哪颗核有 Cache、信号量如何保证原子、中断从哪里来、CPU 会怎样重排访存。</p>
+  </div>
+
+  <div class="sub" id="hw-map">
+    <h3>2.1 地址映射：两份镜像，一块交集</h3>
+    <p>两颗核的固件独立编译、独立链接。它们唯一能达成一致的东西是<b>物理地址</b>。下面是参考设计中的地址规划（STM32H7 双核系列）：</p>
+    <div class="mm">
+      <div class="a">0x0800_0000</div><div class="r m7"><b>Flash Bank1 · M7 固件</b><span>M7 向量表、代码、只读数据</span></div>
+      <div class="a">0x0810_0000</div><div class="r m4"><b>Flash Bank2 · CM4 固件（1024 KB）</b><span>CM4 启动地址与 VTOR 都指向这里；向量表需按 128 字节以上对齐</span></div>
+      <div class="a">0x1000_0000</div><div class="r m4"><b>CM4 RAM（128 KB）</b><span>D2 域 SRAM 在 CM4 侧的别名地址；必须与 M7 使用的 RAM 不重叠</span></div>
+      <div class="a">0x2000_0000</div><div class="r m7"><b>DTCM · M7 私有</b><span>紧耦合内存，只有 M7 能访问，不能用来做共享区</span></div>
+      <div class="a">0x2400_0000</div><div class="r m7"><b>AXI SRAM · M7 主 RAM</b><span>经 L1 D‑Cache 访问</span></div>
+      <div class="a">0x3800_0000</div><div class="r sh"><b>SRAM4（D3 域）· 共享区 .ipc_share</b><span>0x3800_0000–0x3800_0FFF 保留 4 KB，两侧链接脚本均为 NOLOAD 段</span></div>
+    </div>
+    <p class="cap">不同型号的容量和别名地址有差异，以参考手册的 memory map 章节为准。共享区放在 D3 域 SRAM4 的另一个好处：D1/D2 域进入低功耗时它仍可保持。</p>
+  </div>
+
+  <div class="sub" id="hw-cache">
+    <h3>2.2 共享内存与 Cache 一致性 <span class="src ext">扩展</span></h3>
+    <p>M7 带 L1 数据 Cache，M4 没有，两者之间<b>没有硬件一致性</b>。如果共享区在 M7 侧按可缓存（write‑back）访问，M7 写入的 head 可能还停在 Cache 行里，CM4 从 SRAM 读到的是旧值；反过来，M7 也可能读到自己 Cache 里过期的 tail。</p>
+    <div class="dia"><svg viewBox="0 0 900 320" style="min-width:720px" role="img" aria-label="Cache 一致性问题">
+      <rect class="bx-m7" x="30" y="30" width="170" height="56" rx="8"/><text class="tc tb" x="115" y="63">M7 内核</text>
+      <rect class="bx-m7" x="30" y="140" width="170" height="80" rx="8" style="stroke-dasharray:5 4"/><text class="tc tb" x="115" y="168">L1 D‑Cache</text><text class="tc mono" x="115" y="192">head = 5</text><text class="tc tm" x="115" y="210">脏行，未回写</text>
+      <rect class="bx-sh" x="365" y="140" width="170" height="80" rx="8"/><text class="tc tb" x="450" y="168">SRAM4</text><text class="tc mono" x="450" y="192">head = 4</text><text class="tc tm" x="450" y="210">旧值</text>
+      <rect class="bx-m4" x="700" y="30" width="170" height="56" rx="8"/><text class="tc tb" x="785" y="63">CM4 内核</text><text class="tc tm" x="785" y="104">无数据 Cache</text>
+      <path class="ln-m7" marker-end="url(#a7)" d="M115 86V136"/><text class="tm" x="124" y="116">写 head</text>
+      <path class="ln dash" d="M200 180H361"/><text class="tc halo" x="280" y="172" style="fill:var(--ir)">未回写 ✕</text>
+      <path class="ln-m4" marker-end="url(#a4)" d="M535 180H640Q785 180 785 112"/><text class="halo" x="560" y="170" style="fill:var(--ir)">读到 head = 4 ✕</text>
+      <rect class="bx" x="30" y="252" width="840" height="56" rx="8"/>
+      <text x="48" y="276"><tspan class="tb">对策</tspan>  ① MPU 把共享区设为 Non‑cacheable / Shareable（推荐，简单可靠）</text>
+      <text x="48" y="298">② 或保持可缓存：发布前 SCB_CleanDCache_by_Addr，读取前 SCB_InvalidateDCache_by_Addr</text>
+    </svg></div>
+    <div class="code"><div class="fn">mpu_ipc.c · M7 侧把 4 KB 共享区设为不可缓存 <span class="src ext">扩展</span></div><pre><code>void mpu_config_ipc_region(void)
+{
+    MPU_Region_InitTypeDef r = {0};
+    HAL_MPU_Disable();
+    r.Enable           = MPU_REGION_ENABLE;
+    r.Number           = MPU_REGION_NUMBER1;
+    r.BaseAddress      = 0x38000000u;          // 与 .ipc_share 一致，且按区域大小对齐
+    r.Size             = MPU_REGION_SIZE_4KB;
+    r.AccessPermission = MPU_REGION_FULL_ACCESS;
+    r.IsCacheable      = MPU_ACCESS_NOT_CACHEABLE;
+    r.IsBufferable     = MPU_ACCESS_NOT_BUFFERABLE;
+    r.IsShareable      = MPU_ACCESS_SHAREABLE;
+    r.TypeExtField     = MPU_TEX_LEVEL1;        // TEX=1,C=0,B=0：Normal，不缓存
+    r.DisableExec      = MPU_INSTRUCTION_ACCESS_DISABLE;
+    HAL_MPU_ConfigRegion(&amp;r);
+    HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
+}</code></pre></div>
+    <p>原文把 <code>head</code> 和 <code>tail</code> 各放在独立的 32 字节缓存行里，目的是<b>避免伪共享</b>：如果走 Cache 维护路线，按行失效 tail 时不会把同一行里对方刚写的 head 一起冲掉。Cortex‑M7 的 Cache 行正好是 32 字节，这就是 <code>CACHELINE_SIZE 32</code> 的来源。</p>
+  </div>
+
+  <div class="sub" id="hw-hsem">
+    <h3>2.3 硬件信号量 HSEM：跨核原子性的来源 <span class="src pdf">原文</span></h3>
+    <p>HSEM 用于“谁来改共享结构”这类短临界区，不适合包住长操作。STM32 的 HSEM 是<b>两步锁</b>：先把 core ID 与 LOCK 位写入 R 寄存器，再读回确认拿到锁的是自己。已被锁住时，另一核的写入无效，所以读回值能分辨胜者。</p>
+    <div class="dia"><svg viewBox="0 0 900 330" style="min-width:740px" role="img" aria-label="HSEM 两步锁竞争时序">
+      <text class="tb" x="20" y="70" style="fill:var(--m7)">M7</text>
+      <text class="tb" x="20" y="168" style="fill:var(--hs)">HSEM R[5]</text>
+      <text class="tb" x="20" y="266" style="fill:var(--m4)">CM4</text>
+      <path class="life" d="M140 64H880M140 262H880"/>
+      <rect x="140" y="148" width="90" height="30" class="bx"/><text class="tc tm" x="185" y="168">FREE</text>
+      <rect x="230" y="148" width="470" height="30" class="bx-hs"/><text class="tc mono" x="465" y="168">COREID=M7 | LOCK</text>
+      <rect x="700" y="148" width="180" height="30" class="bx"/><text class="tc tm" x="790" y="168">FREE</text>
+      <path class="ln-m7" marker-end="url(#a7)" d="M228 64V144"/><text class="halo" x="236" y="40" style="font-size:13px">① 写 M7|LOCK</text>
+      <path class="ln-m4" marker-end="url(#a4)" d="M300 262V182"/><text class="halo" x="308" y="298" style="font-size:13px">② 写 CM4|LOCK → 已锁，无效</text>
+      <path class="ln-m7" marker-start="url(#a7)" d="M380 64V144"/><text class="halo" x="388" y="96" style="font-size:13px;fill:var(--ok)">③ 读回 = M7 ✓</text>
+      <path class="ln-m4" marker-start="url(#a4)" d="M470 262V182"/><text class="halo" x="478" y="236" style="font-size:13px;fill:var(--bad)">④ 读回 = M7 ✕</text>
+      <rect x="400" y="52" width="290" height="24" rx="4" class="bx-m7"/><text class="tc" x="545" y="69" style="font-size:13px">临界区：只做内存操作</text>
+      <path class="ln-m7" marker-end="url(#a7)" d="M698 64V144"/><text class="halo" x="706" y="40" style="font-size:13px">⑤ 写 M7（LOCK=0）释放</text>
+      <path class="ln-ir dash" marker-end="url(#ai)" d="M712 178V258"/><text class="halo" x="720" y="236" style="font-size:13px;fill:var(--ir)">可选：释放中断</text>
+      <path class="ln" marker-end="url(#a)" d="M140 318H880"/><text class="te tm" x="880" y="310">时间</text>
+    </svg></div>
+    <div class="grid2">
+      <div class="code" style="margin:0"><div class="fn">hsem.c <span class="src pdf">原文</span></div><pre><code>// 2 步锁：写完必须回读确认，
+// 只写不读在竞争时会误判
+bool hsem_take(uint8_t sem_id)
+{
+    HSEM-&gt;R[sem_id] = HSEM_COREID_CURRENT
+                    | HSEM_LOCK;
+    return (HSEM-&gt;R[sem_id] ==
+           (HSEM_COREID_CURRENT | HSEM_LOCK));
+}
+
+void hsem_give(uint8_t sem_id)
+{
+    HSEM-&gt;R[sem_id] = HSEM_COREID_CURRENT; // 只清 lock 位
+}</code></pre></div>
+      <div class="card"><h4>使用边界</h4><ul>
+        <li>拿到锁之后去做 Flash 写入或等待外部应答，另一颗核会长时间卡在锁上，其中断也被拖住。</li>
+        <li>临界区里只做内存操作，最长控制在几十微秒。</li>
+        <li><b>持锁核复位</b>：重启后 HSEM 寄存器可能被复位清掉，也可能保留，两个核启动时要统一做一次清锁。</li>
+        <li>STM32 还提供 1 步锁（读 RLR 寄存器即加锁），适合不需要区分进程 ID 的场景。<span class="src ext">扩展</span></li>
+      </ul></div>
+    </div>
+    <h4>HSEM 单个信号量的状态机</h4>
+    <div class="dia"><svg viewBox="0 0 860 320" style="min-width:700px" role="img" aria-label="HSEM 状态机">
+      <rect class="bx-m7" x="20" y="100" width="210" height="58" rx="29"/><text class="tc tb" x="125" y="126">被 M7 持有</text><text class="tc tm mono" x="125" y="146">LOCKED_M7</text>
+      <rect class="bx" x="325" y="100" width="210" height="58" rx="29" style="stroke-width:2"/><text class="tc tb" x="430" y="126">空闲</text><text class="tc tm mono" x="430" y="146">FREE</text>
+      <rect class="bx-m4" x="630" y="100" width="210" height="58" rx="29"/><text class="tc tb" x="735" y="126">被 CM4 持有</text><text class="tc tm mono" x="735" y="146">LOCKED_CM4</text>
+      <rect class="bx-ir" x="325" y="244" width="210" height="58" rx="29"/><text class="tc tb" x="430" y="270">悬挂锁</text><text class="tc tm" x="430" y="290">持锁核已复位</text>
+      <path class="ln-m7" marker-end="url(#a7)" d="M360 100Q280 40 180 98"/><text class="tc tm" x="270" y="44">M7 两步锁成功</text>
+      <path class="ln" marker-end="url(#a)" d="M230 140H321"/><text class="tc tm" x="276" y="176">M7 写 LOCK=0</text>
+      <path class="ln-m4" marker-end="url(#a4)" d="M500 100Q580 40 680 98"/><text class="tc tm" x="590" y="44">CM4 两步锁成功</text>
+      <path class="ln" marker-end="url(#a)" d="M630 140H539"/><text class="tc tm" x="584" y="176">CM4 写 LOCK=0</text>
+      <path class="ln-ir dash" marker-end="url(#ai)" d="M125 158Q125 273 321 273"/><text class="tm" x="40" y="230">M7 在持锁时复位</text>
+      <path class="ln-ir dash" d="M735 158Q735 273 539 273"/><text class="tm te" x="820" y="230">CM4 在持锁时复位</text>
+      <path class="ln-sh" marker-end="url(#as)" d="M430 244V162"/><text class="tm halo" x="440" y="212">启动时统一清锁</text>
+    </svg></div>
+  </div>
+
+  <div class="sub" id="hw-irq">
+    <h3>2.4 核间中断：门铃只负责“有事发生”</h3>
+    <p>核间中断不承载数据。它把对端从睡眠或主循环中拉出来，告诉它“去看一下队列”。不同芯片的门铃硬件差别很大，这正是要把它封装进端口层的原因。</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>芯片 / 家族</th><th>门铃机制</th><th>互斥机制</th><th>备注</th></tr></thead>
+      <tbody>
+        <tr><td data-l="芯片"><b>STM32H7 双核</b></td><td data-l="门铃">HSEM 释放中断；EXTI 软件触发；SEV 唤醒 WFE</td><td data-l="互斥">HSEM × 32</td><td data-l="备注">ST 的 OpenAMP 示例用 HSEM 释放中断做通知</td></tr>
+        <tr><td data-l="芯片"><b>STM32WB / STM32MP1</b></td><td data-l="门铃">IPCC：每通道 occupied/free 标志与 RX/TX 中断</td><td data-l="互斥">HSEM</td><td data-l="备注">IPCC 通道天然是“单槽邮箱 + 门铃”</td></tr>
+        <tr><td data-l="芯片"><b>RP2040</b></td><td data-l="门铃">SIO 双向 FIFO（每方向 8 × 32 位）+ FIFO 中断</td><td data-l="互斥">32 个硬件 spinlock</td><td data-l="备注">两核同构 M0+，FIFO 可直接传小消息</td></tr>
+        <tr><td data-l="芯片"><b>NXP i.MX RT1170</b></td><td data-l="门铃">MU 消息单元（通用中断位 + 32 位寄存器）</td><td data-l="互斥">SEMA4</td><td data-l="备注">RPMsg‑Lite 官方端口基于 MU</td></tr>
+        <tr><td data-l="芯片"><b>NXP LPC55S69 等</b></td><td data-l="门铃">Mailbox 中断寄存器</td><td data-l="互斥">Mailbox 互斥寄存器</td><td data-l="备注">寄存器写即触发对端中断</td></tr>
+      </tbody></table></div>
+    <p class="cap">表中第二到五行为本站补充的同类芯片对照，<span class="src ext">扩展</span>；具体寄存器名以各家参考手册为准。</p>
+    <p><b>SEV / WFE</b> 是最轻的门铃：一颗核执行 <code>SEV</code>，另一颗停在 <code>WFE</code> 的核被唤醒。它只适合启动阶段这种“等一次”的场合，因为事件寄存器只有一位、没有中断服务入口，不能区分多个来源。</p>
+  </div>
+
+  <div class="sub" id="hw-order">
+    <h3>2.5 内存序与屏障：真正的难点是“顺序” <span class="src pdf">原文</span></h3>
+    <p>数据写进 slot 之后才能更新 head，但编译器或 CPU 都可能把这两步重排。<code>volatile</code> 只保证编译器每次都去内存存取，<b>不保证 CPU 不乱序执行</b>；跨核顺序必须靠 <code>__DMB()</code>。</p>
+    <div class="dia"><svg viewBox="0 0 900 300" style="min-width:720px" role="img" aria-label="内存屏障前后对比">
+      <text class="tb" x="30" y="30" style="fill:var(--bad)">没有屏障：CM4 可能先看到 head</text>
+      <text class="tb" x="480" y="30" style="fill:var(--ok)">一对 DMB：顺序被钉住</text>
+      <text class="tm" x="30" y="58">M7 程序顺序</text><text class="tm" x="250" y="58">CM4 观察到的顺序</text>
+      <rect class="bx-m7" x="30" y="70" width="170" height="40" rx="6"/><text class="tc" x="115" y="95">① 写 slot 数据</text>
+      <rect class="bx-m7" x="30" y="150" width="170" height="40" rx="6"/><text class="tc" x="115" y="175">② head = head + 1</text>
+      <rect class="bx-m4" x="250" y="70" width="170" height="40" rx="6"/><text class="tc" x="335" y="95">先看到 ② 新 head</text>
+      <rect class="bx-m4" x="250" y="150" width="170" height="40" rx="6"/><text class="tc" x="335" y="175">读 slot：① 未到</text>
+      <path class="ln dash" d="M200 170L250 90M200 90L250 170"/>
+      <text class="tc halo" x="225" y="228" style="fill:var(--bad)">读到半写数据 ✕</text>
+      <rect class="bx-m7" x="480" y="70" width="170" height="40" rx="6"/><text class="tc" x="565" y="95">① 写 slot 数据</text>
+      <path d="M470 130H660" style="stroke:var(--ir);stroke-width:3"/><text class="mono" x="470" y="124" style="fill:var(--ir);font-size:12px">__DMB()</text>
+      <rect class="bx-m7" x="480" y="150" width="170" height="40" rx="6"/><text class="tc" x="565" y="175">② head = head + 1</text>
+      <rect class="bx-m4" x="700" y="70" width="170" height="40" rx="6"/><text class="tc" x="785" y="95">读 head，见变化</text>
+      <path d="M690 130H880" style="stroke:var(--ir);stroke-width:3"/><text class="mono" x="690" y="124" style="fill:var(--ir);font-size:12px">__DMB()</text>
+      <rect class="bx-m4" x="700" y="150" width="170" height="40" rx="6"/><text class="tc" x="785" y="175">读 slot ✓</text>
+      <text class="tc halo" x="675" y="228" style="fill:var(--ok)">写侧：数据先于指针；读侧：指针先于数据</text>
+      <text class="tm" x="30" y="276">这一对屏障是队列正确性的全部依据。生产者在数据写完之后、head 更新之前加屏障；消费者在看到 head 变化之后、读槽位之前加屏障。</text>
+    </svg></div>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>指令</th><th>保证什么</th><th>在核间通信中的用处</th></tr></thead>
+      <tbody>
+        <tr><td data-l="指令"><code>__DMB()</code></td><td data-l="保证">屏障前的存储访问，在屏障后的存储访问之前被观察到</td><td data-l="用处">“写数据 → 发布 head”“见 head → 读数据”“读完 → 归还 tail”三处顺序</td></tr>
+        <tr><td data-l="指令"><code>__DSB()</code></td><td data-l="保证">屏障前的存储访问全部完成后，才执行后面的任何指令</td><td data-l="用处">发布 head 后、触发门铃之前，确保写入已真正到达内存</td></tr>
+        <tr><td data-l="指令"><code>__ISB()</code></td><td data-l="保证">清空流水线，后续指令重新取指</td><td data-l="用处">修改 VTOR、MPU、系统控制寄存器之后</td></tr>
+        <tr><td data-l="指令"><code>volatile</code></td><td data-l="保证">仅约束编译器：不缓存到寄存器、不合并、不删除</td><td data-l="用处">共享变量必须加，但单独使用不够</td></tr>
+      </tbody></table></div>
+  </div>
+</section>
+
+<!-- ======================= 软件层次 ======================= -->
+<section class="layer" id="software">
+  <div class="layer-head">
+    <div><div class="layer-tag">第三层</div><h2>软件层次：对接系统、对接模块、对接底层驱动</h2></div>
+    <p class="layer-sum">软件按依赖方向分三块。对接系统决定“通信能不能开始”；对接模块定义“通信说什么、怎么说”；对接底层驱动把芯片差异挡在一层薄薄的端口接口后面。</p>
+  </div>
+
+  <div class="sub" id="sw-stack">
+    <h3>软件分层总图</h3>
+    <div class="dia"><svg viewBox="0 0 1000 470" style="min-width:800px" role="img" aria-label="核间通信软件分层">
+      <rect class="bx" x="16" y="30" width="100" height="370" rx="10"/>
+      <rect class="bx" x="884" y="30" width="100" height="370" rx="10"/>
+      <g class="tc"><text class="tb tc" x="66" y="64">对接系统</text><text class="tm tc" x="66" y="110">启动握手</text><text class="tm tc" x="66" y="140">链接脚本</text><text class="tm tc" x="66" y="170">VTOR</text><text class="tm tc" x="66" y="200">MPU</text><text class="tm tc" x="66" y="230">RTOS 集成</text><text class="tm tc" x="66" y="260">生命周期</text>
+      <text class="tb tc" x="934" y="64">对接系统</text><text class="tm tc" x="934" y="110">启动握手</text><text class="tm tc" x="934" y="140">链接脚本</text><text class="tm tc" x="934" y="170">VTOR</text><text class="tm tc" x="934" y="200">RTOS 集成</text><text class="tm tc" x="934" y="230">就绪标志</text></g>
+      <text class="tb tc" x="285" y="22" style="fill:var(--m7)">M7 固件</text>
+      <text class="tb tc" x="715" y="22" style="fill:var(--m4)">CM4 固件</text>
+      <rect class="bx-w" x="135" y="30" width="300" height="60" rx="8"/><text class="tc tb" x="285" y="58">业务应用 / 服务</text><text class="tc tm" x="285" y="78">控制环 · UI · 网络</text>
+      <rect class="bx-w" x="565" y="30" width="300" height="60" rx="8"/><text class="tc tb" x="715" y="58">业务应用 / 服务</text><text class="tc tm" x="715" y="78">实时采样 · 电机 · 协议栈</text>
+      <rect class="bx-sh" x="135" y="108" width="300" height="100" rx="8"/><text class="tc tb" x="285" y="134">对接模块</text><text class="tc mono" x="285" y="160">ipc_send · ipc_recv</text><text class="tc mono" x="285" y="180">ipc_update_config</text><text class="tc tm" x="285" y="199">帧格式 · SPSC 队列 · 分发</text>
+      <rect class="bx-sh" x="565" y="108" width="300" height="100" rx="8"/><text class="tc tb" x="715" y="134">对接模块</text><text class="tc mono" x="715" y="160">ipc_send · ipc_recv</text><text class="tc mono" x="715" y="180">ipc_update_config</text><text class="tc tm" x="715" y="199">帧格式 · SPSC 队列 · 分发</text>
+      <rect class="bx-hs" x="135" y="226" width="300" height="100" rx="8"/><text class="tc tb" x="285" y="252">对接底层驱动（端口层）</text><text class="tc mono" x="285" y="278">ipc_hw_notify · ipc_clear_doorbell</text><text class="tc mono" x="285" y="298">hsem_take · hsem_give</text><text class="tc tm" x="285" y="317">Cache 维护 · 屏障 · IRQ</text>
+      <rect class="bx-hs" x="565" y="226" width="300" height="100" rx="8"/><text class="tc tb" x="715" y="252">对接底层驱动（端口层）</text><text class="tc mono" x="715" y="278">ipc_hw_notify · ipc_clear_doorbell</text><text class="tc mono" x="715" y="298">hsem_take · hsem_give</text><text class="tc tm" x="715" y="317">屏障 · IRQ</text>
+      <rect class="bx-m7" x="135" y="344" width="300" height="56" rx="8"/><text class="tc tb" x="285" y="377">Cortex‑M7 · NVIC · MPU · Cache</text>
+      <rect class="bx-m4" x="565" y="344" width="300" height="56" rx="8"/><text class="tc tb" x="715" y="377">Cortex‑M4 · NVIC</text>
+      <rect class="bx-sh" x="135" y="414" width="730" height="44" rx="8"/><text class="tc tb" x="500" y="442">共享硬件：SRAM4 · HSEM · 核间中断 · RCC 启动控制</text>
+      <path class="ln-sh" marker-end="url(#as)" marker-start="url(#as)" d="M439 158H561"/><text class="tc tm" x="500" y="148">共享内存协议</text>
+      <path class="ln-hs" marker-end="url(#ah)" marker-start="url(#ah)" d="M439 276H561"/><text class="tc tm" x="500" y="266">门铃 + 锁</text>
+      <path class="ln" d="M285 90V104M715 90V104M285 208V222M715 208V222M285 326V340M715 326V340M285 400V410M715 400V410"/>
+    </svg></div>
+    <p class="cap"><b>依赖方向自上而下。</b>对接模块只依赖端口层的五六个函数，换芯片时只重写端口层；对接系统横跨所有层，决定它们何时开始工作。</p>
+  </div>
+
+  <!-- ---------- 3.1 对接系统 ---------- -->
+  <div class="sub" id="sw-system">
+    <span class="sub-tag">3.1 对接系统</span>
+    <h3>让两份独立的固件在同一块内存上达成约定</h3>
+    <p>“对接系统”是 IPC 与固件工程、启动流程、RTOS 之间的接缝。这里的错误往往不会在编译期暴露，而是在上电后表现为 HardFault、跑飞或数据错乱。</p>
+
+    <h4>① 固定地址与 NOLOAD 段 <span class="src pdf">原文</span></h4>
+    <p>固定地址是必要的：两个固件独立编译，任何一方用 <code>malloc</code> 或普通全局变量分配，另一方都拿不到地址。做法是两边链接脚本都在同一物理地址保留一个 NOLOAD 段。NOLOAD 意味着启动代码不会把它清零、也不会从 Flash 拷贝初值，因此 M7 写好的控制块不会被 CM4 的启动代码抹掉。</p>
+    <div class="dia"><svg viewBox="0 0 900 300" style="min-width:720px" role="img" aria-label="两侧链接脚本对齐">
+      <text class="tb tc" x="200" y="24" style="fill:var(--m7)">M7 链接映射</text>
+      <text class="tb tc" x="700" y="24" style="fill:var(--m4)">CM4 链接映射</text>
+      <rect class="bx-m7" x="60" y="40" width="280" height="50" rx="6"/><text x="76" y="62" class="tb">FLASH</text><text x="76" y="81" class="mono tm">0x0800_0000 · 1 MB</text>
+      <rect class="bx-m7" x="60" y="104" width="280" height="50" rx="6"/><text x="76" y="126" class="tb">RAM（DTCM / AXI）</text><text x="76" y="145" class="mono tm">0x2000_0000 / 0x2400_0000</text>
+      <rect class="bx-m4" x="560" y="40" width="280" height="50" rx="6"/><text x="576" y="62" class="tb">FLASH</text><text x="576" y="81" class="mono tm">0x0810_0000 · 1024K</text>
+      <rect class="bx-m4" x="560" y="104" width="280" height="50" rx="6"/><text x="576" y="126" class="tb">RAM</text><text x="576" y="145" class="mono tm">0x1000_0000 · 128K</text>
+      <rect class="bx-sh" x="60" y="196" width="280" height="64" rx="6" style="stroke-width:2.5"/><text x="76" y="220" class="tb">.ipc_share (NOLOAD)</text><text x="76" y="244" class="mono">0x3800_0000–0x3800_1000</text>
+      <rect class="bx-sh" x="560" y="196" width="280" height="64" rx="6" style="stroke-width:2.5"/><text x="576" y="220" class="tb">.ipc_share (NOLOAD)</text><text x="576" y="244" class="mono">0x3800_0000–0x3800_1000</text>
+      <path class="ln-sh dash" marker-end="url(#as)" marker-start="url(#as)" d="M344 228H556"/>
+      <text class="tc" x="450" y="196">同一物理地址</text><text class="tc" x="450" y="216">同一长度与属性</text>
+      <text class="tc tm" x="450" y="290">都落在 RAM_D3（SRAM4），都不清零、不加载</text>
+    </svg></div>
+    <div class="grid2">
+      <div class="code" style="margin:0"><div class="fn">两侧 .ld 都要有 <span class="src pdf">原文</span></div><pre><code>/* 两侧链接脚本都要有，长度与属性必须一致 */
+.ipc_share (NOLOAD) :
+{
+    . = ABSOLUTE(0x38000000);
+    *(.ipc_share)
+    . = ABSOLUTE(0x38001000);
+} &gt; RAM_D3</code></pre></div>
+      <div class="code" style="margin:0"><div class="fn">CM4 侧链接脚本片段 <span class="src pdf">原文</span></div><pre><code>/* FLASH Origin 必须与 BOOT 地址一致 */
+MEMORY
+{
+  FLASH (rx) : ORIGIN = 0x08100000, LENGTH = 1024K
+  RAM  (rwx) : ORIGIN = 0x10000000, LENGTH = 128K
+  /* 注意与 M7 使用的 RAM 不重叠 */
+}</code></pre></div>
+    </div>
+
+    <h4>② 控制块：版本化的握手协议 <span class="src pdf">原文</span></h4>
+    <p>共享区不要直接放业务结构体。先放一个双方都要校验的控制块，再放数据队列。magic 用来识别“这块内存已经被初始化过”，version 用来拒绝协议不兼容的另一侧固件，两个 ready 字段是各自的就绪信号。</p>
+    <div class="code"><div class="fn">share.h <span class="src pdf">原文</span></div><pre><code>#define SHARE_MAGIC      0x434D4931u    // "CMI1"
+#define SHARE_VERSION    1
+#define CACHELINE_SIZE   32
+#define RING_SLOTS       16
+#define SLOT_SIZE        128
+
+typedef struct {
+    volatile uint32_t magic;
+    volatile uint32_t version;
+    volatile uint32_t cm4_ready;
+    volatile uint32_t cm7_ready;
+} ShareCtrl_t;
+
+#define SHARE_BASE  0x38000000u                    // H7 的 SRAM4（D3 域）
+#define g_ctrl  ((ShareCtrl_t *)(SHARE_BASE))
+#define g_ring  ((ShareRing_t *)(SHARE_BASE + 0x400u))</code></pre></div>
+    <p>CM4 侧的初始化顺序应当是：设置 VTOR → 开启中断前确认 <code>magic == SHARE_MAGIC</code> 且 <code>version == SHARE_VERSION</code> → 清理本核可能遗留的 HSEM 锁 → 最后写 <code>cm4_ready</code>。校验失败时不写就绪标志，让 M7 的超时逻辑接管。<span class="src ext">扩展</span></p>
+
+    <h4>③ 与 RTOS / 主循环的集成 <span class="src pdf">原文</span> <span class="src ext">扩展</span></h4>
+    <p>门铃中断服务只做通知，处理放到任务或主循环。裸机下用一个 <code>volatile</code> 标志；在 FreeRTOS 下用任务通知或二值信号量，从 ISR 投递时要用 <code>FromISR</code> 版本，并把门铃中断的优先级设在 <code>configMAX_SYSCALL_INTERRUPT_PRIORITY</code> 允许的范围内。</p>
+    <div class="code"><div class="fn">ipc_task.c · FreeRTOS 集成示例 <span class="src ext">扩展</span></div><pre><code>static TaskHandle_t s_ipc_task;
+
+void IPC_IRQHandler(void)
+{
+    BaseType_t woken = pdFALSE;
+    ipc_clear_doorbell();
+    vTaskNotifyGiveFromISR(s_ipc_task, &amp;woken);   // 计数型通知，不会丢
+    portYIELD_FROM_ISR(woken);
+}
+
+static void ipc_task(void *arg)
+{
+    uint8_t  buf[SLOT_SIZE];
+    uint16_t len;
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);    // 先取走通知
+        while (ipc_recv(buf, &amp;len)) {               // 再循环读到空
+            ipc_dispatch(buf, len);
+        }
+    }
+}</code></pre></div>
+  </div>
+
+  <!-- ---------- 3.2 对接模块 ---------- -->
+  <div class="sub" id="sw-module">
+    <span class="sub-tag">3.2 对接模块</span>
+    <h3>共享内存布局、无锁队列与配置更新</h3>
+    <p>“对接模块”是业务代码真正调用的那一层：它定义内存布局、消息格式、队列语义和 API 的成功与失败条件。它不知道门铃是 HSEM 中断还是 IPCC，只调用端口层。</p>
+
+    <h4>① 共享区字节级布局</h4>
+    <div class="dia"><svg viewBox="0 0 960 270" style="min-width:780px" role="img" aria-label="共享区字节布局">
+      <rect class="bx-sh" x="40" y="50" width="110" height="70"/><text class="tc tb" x="95" y="80">ShareCtrl_t</text><text class="tc tm" x="95" y="100">16 B</text>
+      <rect class="bx" x="150" y="50" width="90" height="70"/><text class="tc tm" x="195" y="90">保留</text>
+      <rect class="bx-m7" x="240" y="50" width="110" height="70"/><text class="tc tb" x="295" y="80">head</text><text class="tc tm" x="295" y="100">+pad · 32 B</text>
+      <rect class="bx-m4" x="350" y="50" width="110" height="70"/><text class="tc tb" x="405" y="80">tail</text><text class="tc tm" x="405" y="100">+pad · 32 B</text>
+      <rect class="bx-sh" x="460" y="50" width="330" height="70"/><g id="slotticks"></g><text class="tc tb halo" x="625" y="80">slots[16][128]</text><text class="tc tm halo" x="625" y="100">2048 B</text>
+      <rect class="bx" x="790" y="50" width="130" height="70"/><text class="tc tm" x="855" y="80">空闲</text><text class="tc tm" x="855" y="100">960 B</text>
+      <g class="mono tm" style="font-size:12.5px">
+        <text class="tc mono tm" x="40" y="142">0x000</text><text class="tc mono tm" x="150" y="142">0x010</text><text class="tc mono tm" x="240" y="142">0x400</text><text class="tc mono tm" x="350" y="142">0x420</text><text class="tc mono tm" x="460" y="142">0x440</text><text class="tc mono tm" x="790" y="142">0xC40</text><text class="tc mono tm" x="920" y="142">0x1000</text>
+      </g>
+      <text class="tc" x="295" y="36" style="fill:var(--m7);font-size:13px">只有生产者写</text>
+      <text class="tc" x="405" y="36" style="fill:var(--m4);font-size:13px">只有消费者写</text>
+      <text class="tm" x="40" y="36">基址 0x3800_0000</text>
+      <path class="ln dash" d="M460 120L460 196M481 120L640 196"/>
+      <rect class="bx-w" x="460" y="196" width="60" height="40"/><text class="tc mono" x="490" y="221">len</text>
+      <rect class="bx" x="520" y="196" width="50" height="40"/><text class="tc mono tm" x="545" y="221">rsv</text>
+      <rect class="bx-sh" x="570" y="196" width="220" height="40"/><text class="tc" x="680" y="221">payload ≤ 124 B</text>
+      <text class="tm" x="460" y="256">+0 uint16 长度 · +2 保留 2 B · +4 载荷（SLOT_SIZE − 4）</text>
+      <text class="tm" x="40" y="190">单个 slot 放大</text>
+      <text class="tm" x="40" y="210">（128 B）</text>
+    </svg></div>
+    <div class="code"><div class="fn">share.h（续）· 读写指针各占一条独立缓存行 <span class="src pdf">原文</span></div><pre><code>// 读写指针必须各占一条独立的缓存行，避免伪共享
+typedef struct __attribute__((aligned(CACHELINE_SIZE))) {
+    volatile uint32_t head;              // 只有生产者写
+    uint8_t  pad0[CACHELINE_SIZE - 4];
+    volatile uint32_t tail;              // 只有消费者写
+    uint8_t  pad1[CACHELINE_SIZE - 4];
+    uint8_t  slots[RING_SLOTS][SLOT_SIZE] __attribute__((aligned(CACHELINE_SIZE)));
+} ShareRing_t;</code></pre></div>
+    <div class="callout"><p><b>全双工需要两条环。</b>一条 <code>ShareRing_t</code> 占 0x840 字节（2112 B）。原文的 4 KB 保留区放一条刚好，若再放一条 CM4→M7 的反向队列，需要把保留段扩到 8 KB（如 0x3800_0000–0x3800_2000），或减少槽位数。<span class="src ext">扩展</span></p></div>
+
+    <h4>② SPSC 环形队列：可以动手试的模型</h4>
+    <p>head 与 tail 是自由递增的 32 位计数器，用 <code>head − tail</code> 计算占用量，用 <code>% RING_SLOTS</code> 求槽位下标。无符号减法在回绕后依然正确；但前提是 <code>RING_SLOTS</code> 为 2 的幂，否则 2³² 回绕时下标会跳变。下面的模型按原文代码逻辑执行，可以从接近回绕的位置开始观察。</p>
+    <div class="ring-tool">
+      <svg id="ringsvg" viewBox="0 0 340 340" role="img" aria-label="环形队列状态"></svg>
+      <div>
+        <div class="btns">
+          <button class="p" id="bsend" type="button">M7：ipc_send()</button>
+          <button class="p" id="brecv" type="button">CM4：ipc_recv()</button>
+          <button id="bdrain" type="button">CM4：读到空</button>
+          <button id="bwrap" type="button">从 0xFFFFFFFA 开始</button>
+          <button id="breset" type="button">复位</button>
+        </div>
+        <div class="stat">
+          <div><small>head（生产者）</small><b id="vhead">0</b></div>
+          <div><small>tail（消费者）</small><b id="vtail">0</b></div>
+          <div><small>head − tail</small><b id="vcnt">0</b></div>
+          <div><small>队列状态</small><b id="vstate">EMPTY</b></div>
+        </div>
+        <div class="log" id="ringlog" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <h4>③ 队列状态机</h4>
+    <div class="dia"><svg viewBox="0 0 860 250" style="min-width:700px" role="img" aria-label="队列状态机">
+      <rect class="bx" x="40" y="100" width="190" height="58" rx="29"/><text class="tc tb" x="135" y="126">空 EMPTY</text><text class="tc tm mono" x="135" y="146">head == tail</text>
+      <rect class="bx-sh" x="335" y="100" width="190" height="58" rx="29"/><text class="tc tb" x="430" y="126">部分 PARTIAL</text><text class="tc tm mono" x="430" y="146">0 &lt; head−tail &lt; 16</text>
+      <rect class="bx-ir" x="630" y="100" width="190" height="58" rx="29"/><text class="tc tb" x="725" y="126">满 FULL</text><text class="tc tm mono" x="725" y="146">head−tail == 16</text>
+      <path class="ln-m7" marker-end="url(#a7)" d="M200 100Q282 46 365 100"/><text class="tc" x="282" y="50" style="font-size:13px;fill:var(--m7)">send · 敲门铃</text>
+      <path class="ln-m4" marker-end="url(#a4)" d="M365 158Q282 212 200 158"/><text class="tc" x="282" y="216" style="font-size:13px;fill:var(--m4)">recv 后 tail==head</text>
+      <path class="ln-m7" marker-end="url(#a7)" d="M495 100Q577 46 660 100"/><text class="tc" x="577" y="50" style="font-size:13px;fill:var(--m7)">send 到 16 条</text>
+      <path class="ln-m4" marker-end="url(#a4)" d="M660 158Q577 212 495 158"/><text class="tc" x="577" y="216" style="font-size:13px;fill:var(--m4)">recv</text>
+      <path class="ln" marker-end="url(#a)" d="M400 100C390 50 470 50 460 98"/><text class="tc tm" x="430" y="26">send / recv（不敲门铃）</text>
+      <path class="ln-m4" marker-end="url(#a4)" d="M40 120C0 110 0 150 38 140"/><text class="tm" x="10" y="190">recv 返回 false</text>
+      <path class="ln-m7" marker-end="url(#a7)" d="M820 120C860 110 860 150 822 140"/><text class="tm te" x="850" y="190">send 返回 false</text>
+    </svg></div>
+
+    <h4>④ 生产者与消费者代码 <span class="src pdf">原文</span></h4>
+    <div class="grid2">
+      <div class="code" style="margin:0"><div class="fn">ipc_send · 生产者（例如 CM7 发命令给 CM4）</div><pre><code>bool ipc_send(const void *data, uint16_t len)
+{
+    if (len &gt; SLOT_SIZE - 4) return false;
+
+    uint32_t head = g_ring-&gt;head;
+    uint32_t tail = g_ring-&gt;tail;     // 由对端写，读它的快照
+    if (head - tail &gt;= RING_SLOTS) return false;  // 满
+
+    uint8_t *slot = g_ring-&gt;slots[head % RING_SLOTS];
+    memcpy(slot + 4, data, len);      // 4 字节长度头
+    uint16_t n = len;
+    memcpy(slot, &amp;n, sizeof(n));
+
+    __DMB();                          // 数据对对端可见，先于 head 更新
+    g_ring-&gt;head = head + 1;
+    __DSB();
+
+    ipc_doorbell();                   // 发核间中断
+    return true;
+}</code></pre></div>
+      <div class="code" style="margin:0"><div class="fn">ipc_recv · 消费者（CM4 侧）</div><pre><code>bool ipc_recv(uint8_t *out, uint16_t *len)
+{
+    uint32_t tail = g_ring-&gt;tail;
+    uint32_t head = g_ring-&gt;head;
+    if (tail == head) return false;   // 空
+
+    __DMB();                          // 先看到 head，再读槽位
+    const uint8_t *slot = g_ring-&gt;slots[tail % RING_SLOTS];
+    uint16_t n = 0;
+    memcpy(&amp;n, slot, sizeof(n));
+    if (n &gt; SLOT_SIZE - 4) return false;   // 防御：长度非法
+    memcpy(out, slot + 4, n);
+    *len = n;
+
+    __DMB();                          // 读完槽位，再归还
+    g_ring-&gt;tail = tail + 1;
+    return true;
+}</code></pre></div>
+    </div>
+    <div class="callout warn"><p><b>长度非法时的处理。</b>原文在长度越界时直接返回 false，但 tail 没有前进，这条坏消息会让队列永久卡住。工程上应跳过该槽位（tail+1）并记录错误计数。<span class="src ext">扩展</span></p></div>
+
+    <h4>⑤ 配置更新：HSEM 保护的共享结构 <span class="src pdf">原文</span></h4>
+    <p>不是所有共享数据都适合走队列。像“当前配置”这种<b>最新值覆盖旧值</b>的结构，用一块固定区域加 HSEM 保护更合适。写方加锁、拷贝、计算 CRC、屏障、解锁；读方同样加锁拷出一份副本，再校验 CRC。</p>
+    <div class="grid2">
+      <div class="code" style="margin:0"><div class="fn">写方 <span class="src pdf">原文</span></div><pre><code>bool ipc_update_config(const Config_t *newcfg)
+{
+    if (!hsem_take(SEM_ID_CONFIG)) return false;
+    memcpy(&amp;g_ctrl_cfg, newcfg, sizeof(Config_t));
+    g_ctrl_cfg.crc = calc_crc32(&amp;g_ctrl_cfg,
+                                sizeof(Config_t) - 4);
+    __DMB();
+    hsem_give(SEM_ID_CONFIG);
+    return true;
+}</code></pre></div>
+      <div class="code" style="margin:0"><div class="fn">读方 <span class="src ext">扩展</span></div><pre><code>bool ipc_read_config(Config_t *out)
+{
+    if (!hsem_take(SEM_ID_CONFIG)) return false; // 调用方稍后重试
+    memcpy(out, &amp;g_ctrl_cfg, sizeof(Config_t));
+    __DMB();
+    hsem_give(SEM_ID_CONFIG);
+    return out-&gt;crc == calc_crc32(out, sizeof(Config_t) - 4);
+}</code></pre></div>
+    </div>
+    <h4>⑥ 模块 API 设计约定 <span class="src ext">扩展</span></h4>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>约定</th><th>原因</th></tr></thead>
+      <tbody>
+        <tr><td data-l="约定">所有 API 非阻塞，返回 bool 或错误码</td><td data-l="原因">满、空、锁被占都是正常情况，由调用方决定重试或丢弃</td></tr>
+        <tr><td data-l="约定">共享结构只用定宽类型，显式对齐与填充</td><td data-l="原因">两侧可能使用不同编译器，不能依赖默认打包规则；用 <code>_Static_assert(sizeof(...))</code> 两侧各校验一次</td></tr>
+        <tr><td data-l="约定">消息头带类型字段与序号</td><td data-l="原因">便于分发、丢包检测与调试抓包</td></tr>
+        <tr><td data-l="约定">version 变化即拒绝握手</td><td data-l="原因">布局不兼容时宁可不通，也不要错读</td></tr>
+        <tr><td data-l="约定">队列走流式消息，覆盖式状态走 HSEM 区</td><td data-l="原因">两种语义混用会导致要么丢最新值，要么队列被旧状态塞满</td></tr>
+      </tbody></table></div>
+  </div>
+
+  <!-- ---------- 3.3 对接底层驱动 ---------- -->
+  <div class="sub" id="sw-driver">
+    <span class="sub-tag">3.3 对接底层驱动</span>
+    <h3>端口层：门铃、锁与中断服务</h3>
+    <p>“对接底层驱动”把芯片差异压缩成一组极小的接口。上层对接模块只认这些函数，移植到新芯片时只需重写它们。</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>端口函数</th><th>语义</th><th>STM32H7 实现参考</th><th>约束</th></tr></thead>
+      <tbody>
+        <tr><td data-l="函数"><code>ipc_hw_notify()</code></td><td data-l="语义">触发对端门铃中断</td><td data-l="H7">HSEM 释放中断 / EXTI 软件触发</td><td data-l="约束">可在任务与 ISR 中调用；调用前必须已 DSB</td></tr>
+        <tr><td data-l="函数"><code>ipc_clear_doorbell()</code></td><td data-l="语义">清除本核的门铃中断源</td><td data-l="H7">写 HSEM 中断清除寄存器 / EXTI 挂起位</td><td data-l="约束">在 ISR 开头调用，避免重复进入</td></tr>
+        <tr><td data-l="函数"><code>hsem_take(id)</code></td><td data-l="语义">非阻塞尝试加锁</td><td data-l="H7">两步锁：写 R[id]，读回比较</td><td data-l="约束">失败立即返回，不自旋</td></tr>
+        <tr><td data-l="函数"><code>hsem_give(id)</code></td><td data-l="语义">释放锁</td><td data-l="H7">写 R[id] = COREID（LOCK=0）</td><td data-l="约束">只释放自己持有的锁</td></tr>
+        <tr><td data-l="函数"><code>ipc_hw_init()</code></td><td data-l="语义">使能门铃中断、清悬挂锁</td><td data-l="H7">开 HSEM 时钟，设 NVIC 优先级</td><td data-l="约束">在写 ready 标志之前完成</td></tr>
+        <tr><td data-l="函数"><code>ipc_cache_clean/inv()</code></td><td data-l="语义">可选的 Cache 维护</td><td data-l="H7">SCB_*DCache_by_Addr，仅 M7 侧</td><td data-l="约束">共享区已设不可缓存时为空实现</td></tr>
+      </tbody></table></div>
+
+    <h4>① 门铃合并：只在队列从空变为非空时敲 <span class="src pdf">原文</span></h4>
+    <p>每发一条消息就触发一次核间中断，在高频数据流下会把对端打断到没有时间处理业务。做法是<b>只在队列从空变为非空时敲门铃</b>，对端在中断里只做通知，在任务里把队列一次性抽干。</p>
+    <div class="code"><div class="fn">doorbell.c <span class="src pdf">原文</span></div><pre><code>static volatile bool s_doorbell_pending;
+
+void ipc_doorbell(void)
+{
+    // 生产者在 head 更新后调用；队列此前为空才发
+    if (g_ring-&gt;head - g_ring-&gt;tail == 1) {
+        ipc_hw_notify();            // 芯片相关：IPCC 置位 / EXTI 软触发
+    }
+}
+
+// 对端中断服务：只做通知，处理放到任务/主循环
+void IPC_IRQHandler(void)
+{
+    ipc_clear_doorbell();
+    s_doorbell_pending = true;      // 或投递信号量唤醒处理任务
+}</code></pre></div>
+
+    <h4>② 控制流：中断服务与处理任务</h4>
+    <div class="dia"><svg viewBox="0 0 900 400" style="min-width:740px" role="img" aria-label="中断与任务控制流">
+      <text class="tb" x="40" y="22" style="fill:var(--ir)">中断上下文</text>
+      <text class="tb" x="420" y="22">任务 / 主循环上下文</text>
+      <rect class="bx-ir" x="40" y="34" width="260" height="46" rx="8"/><text class="tc" x="170" y="62">门铃中断到达</text>
+      <rect class="bx-w" x="40" y="104" width="260" height="46" rx="8"/><text class="tc mono" x="170" y="132">ipc_clear_doorbell()</text>
+      <rect class="bx-w" x="40" y="174" width="260" height="46" rx="8"/><text class="tc" x="170" y="202">置 pending / 投递信号量</text>
+      <rect class="bx-w" x="40" y="244" width="260" height="46" rx="8"/><text class="tc" x="170" y="264">中断返回</text><text class="tc tm" x="170" y="282">不 memcpy · 不阻塞</text>
+      <path class="ln" marker-end="url(#a)" d="M170 80V100M170 150V170M170 220V240"/>
+      <rect class="bx-w" x="420" y="34" width="300" height="46" rx="8"/><text class="tc" x="570" y="62">等待 pending / 信号量</text>
+      <rect class="bx-sh" x="420" y="104" width="300" height="46" rx="8"/><text class="tc" x="570" y="132">先清 pending</text>
+      <path class="bx-w" d="M570 172L680 212L570 252L460 212Z" style="stroke:var(--ink)"/><text class="tc mono" x="570" y="208">ipc_recv()</text><text class="tc" x="570" y="228">成功？</text>
+      <rect class="bx-w" x="740" y="190" width="140" height="46" rx="8"/><text class="tc" x="810" y="218">分发处理</text>
+      <path class="ln" marker-end="url(#a)" d="M570 80V100M570 150V168"/>
+      <path class="ln-sh" marker-end="url(#as)" d="M680 212H736"/><text class="tm" x="690" y="204">是</text>
+      <path class="ln" marker-end="url(#a)" d="M810 236V280H570V256"/><text class="tm" x="660" y="298">循环，直到读空</text>
+      <path class="ln" marker-end="url(#a)" d="M460 212H400V57H416"/><text class="tm" x="404" y="236">否</text>
+      <path class="ln-ir dash" marker-end="url(#ai)" d="M300 197Q360 197 360 120Q360 57 416 57"/><text class="tm halo" x="308" y="160" style="fill:var(--ir)">唤醒</text>
+      <rect class="bx" x="40" y="320" width="840" height="64" rx="8"/>
+      <text x="58" y="346"><tspan class="tb">关键顺序：</tspan>先清 pending，再循环读到空。若读空之后才清标志，</text>
+      <text x="58" y="370">这两步之间到达的门铃会被抹掉，消息滞留到下一次门铃，形成“丢失唤醒”。</text>
+    </svg></div>
+    <p>中断里不能做 <code>memcpy</code> 大量数据，更不能调用可能阻塞的接口。抽干队列的动作放在任务里，并且要处理“处理期间新消息又到了”的情况：用循环读到空为止，不要依赖一次中断对应一条消息。<span class="src pdf">原文</span></p>
+
+    <h4>③ 门铃状态机与丢失唤醒分析 <span class="src ext">扩展</span></h4>
+    <div class="dia"><svg viewBox="0 0 900 270" style="min-width:740px" role="img" aria-label="门铃状态机">
+      <rect class="bx" x="20" y="90" width="160" height="56" rx="28"/><text class="tc tb" x="100" y="116">空闲</text><text class="tc tm mono" x="100" y="135">IDLE</text>
+      <rect class="bx-ir" x="250" y="90" width="160" height="56" rx="28"/><text class="tc tb" x="330" y="116">门铃已响</text><text class="tc tm mono" x="330" y="135">RINGING</text>
+      <rect class="bx-hs" x="480" y="90" width="160" height="56" rx="28"/><text class="tc tb" x="560" y="116">待处理</text><text class="tc tm mono" x="560" y="135">PENDING</text>
+      <rect class="bx-sh" x="710" y="90" width="160" height="56" rx="28"/><text class="tc tb" x="790" y="116">抽取中</text><text class="tc tm mono" x="790" y="135">DRAINING</text>
+      <path class="ln" marker-end="url(#a)" d="M180 118H246M410 118H476M640 118H706"/>
+      <text class="tc tm" x="215" y="58">生产者</text><text class="tc tm" x="215" y="76">空→非空</text>
+      <text class="tc tm" x="445" y="58">ISR 清门铃</text><text class="tc tm" x="445" y="76">置 pending</text>
+      <text class="tc tm" x="675" y="58">任务运行</text><text class="tc tm" x="675" y="76">先清 pending</text>
+      <path class="ln-sh" marker-end="url(#as)" d="M790 146C790 250 100 250 100 150"/><text class="tc tm halo" x="445" y="236">ipc_recv 返回 false：读到空</text>
+      <path class="ln-ir dash" marker-end="url(#ai)" d="M740 146Q650 196 570 150"/><text class="tc halo" x="655" y="200" style="font-size:13px;fill:var(--ir)">读空瞬间门铃又响</text>
+      <path class="ln" marker-end="url(#a)" d="M870 106C900 100 900 136 872 130"/><text class="te tm" x="890" y="174">新消息到：不敲门铃</text><text class="te tm" x="890" y="192">循环吸收</text>
+    </svg></div>
+    <p>按原文的合并规则，门铃只在 <code>head − tail == 1</code> 时响。设想消费者刚把队列读空，生产者立刻写入一条：此时差值为 1，门铃响，ISR 把 pending 置真。如果任务的写法是“读到空 → 再把 pending 清零”，这次置真会被立即覆盖，新消息在队列里一直等到下一次门铃。所以必须<b>先清标志再读</b>，或者直接使用计数型通知（FreeRTOS 任务通知、计数信号量）。</p>
+    <p>反方向的竞争是无害的：消费者在生产者检查 <code>head − tail</code> 之前恰好取走消息，生产者看到差值为 0 不敲门铃，但这条消息已经被处理了；或者看到差值为 1 而多敲一次，结果只是一次空跑。</p>
+
+    <h4>④ 移植步骤 <span class="src ext">扩展</span></h4>
+    <ol>
+      <li>确认共享 RAM 的地址、两核访问路径、是否经过 Cache，决定 MPU 属性或 Cache 维护策略。</li>
+      <li>选定互斥原语（HSEM、SEMA4、spinlock 或 LDREX/STREX 是否跨核有效），实现 <code>hsem_take/give</code>。</li>
+      <li>选定门铃（IPCC、MU、Mailbox、FIFO、EXTI），实现 <code>ipc_hw_notify</code> 与 <code>ipc_clear_doorbell</code>，配置两侧 NVIC。</li>
+      <li>在两侧链接脚本中保留同址同长的 NOLOAD 段，并用 <code>_Static_assert</code> 核对结构体大小。</li>
+      <li>先跑单向回环压力测试（长度随机、带序号与 CRC），再开启双向和配置更新。</li>
+    </ol>
+  </div>
+
+  <!-- ---------- 3.4 协议与标准 ---------- -->
+  <div class="sub" id="sw-proto">
+    <span class="sub-tag">3.4 通讯标准与协议</span>
+    <h3>从自研环形队列到标准协议栈 <span class="src ext">扩展</span></h3>
+    <p>上面的设计是一个最小、可审计的自研协议。当系统需要多通道、动态服务发现、与 Linux 主机互通或跨团队复用时，业界有成熟的标准框架。它们与本站的三件套是同一套原理，只是封装层次更高。</p>
+    <div class="dia"><svg viewBox="0 0 900 360" style="min-width:720px" role="img" aria-label="OpenAMP 协议栈分层">
+      <text class="tb tc" x="250" y="22">OpenAMP / RPMsg 协议栈</text>
+      <text class="tb tc" x="700" y="22">对应本站自研方案</text>
+      <rect class="bx-w" x="60" y="36" width="380" height="46" rx="6"/><text class="tc" x="250" y="64">应用：端点 endpoint · 服务名（如 rpmsg-tty）</text>
+      <rect class="bx-sh" x="60" y="92" width="380" height="46" rx="6"/><text class="tc" x="250" y="114">RPMsg：16 字节头 src · dst · len · flags</text><text class="tc tm" x="250" y="132">名字服务 NS 通道做服务发现</text>
+      <rect class="bx-sh" x="60" y="148" width="380" height="56" rx="6"/><text class="tc" x="250" y="172">VirtIO vring：描述符表 · available · used</text><text class="tc tm" x="250" y="192">每方向一条 vring，共享内存中的缓冲池</text>
+      <rect class="bx-hs" x="60" y="214" width="380" height="46" rx="6"/><text class="tc" x="250" y="242">libmetal：共享内存 · 中断 · 锁的抽象</text>
+      <rect class="bx" x="60" y="270" width="380" height="46" rx="6"/><text class="tc" x="250" y="292">remoteproc：加载、启动、停止远端核</text><text class="tc tm" x="250" y="309">资源表 resource table 描述 vring 与缓冲区</text>
+      <rect class="bx-w" x="560" y="36" width="280" height="46" rx="6"/><text class="tc" x="700" y="64">业务消息类型 + 分发</text>
+      <rect class="bx-sh" x="560" y="92" width="280" height="46" rx="6"/><text class="tc" x="700" y="120">slot：长度头 + 载荷</text>
+      <rect class="bx-sh" x="560" y="148" width="280" height="56" rx="6"/><text class="tc" x="700" y="180">ShareRing_t：head / tail / slots</text>
+      <rect class="bx-hs" x="560" y="214" width="280" height="46" rx="6"/><text class="tc" x="700" y="242">端口层：notify / hsem</text>
+      <rect class="bx" x="560" y="270" width="280" height="46" rx="6"/><text class="tc" x="700" y="298">cm4_boot() + 控制块握手</text>
+      <path class="ln dash" d="M444 59H556M444 115H556M444 176H556M444 237H556M444 293H556"/>
+      <text class="tm" x="60" y="345">层层对应：remoteproc ≈ 对接系统，RPMsg/vring ≈ 对接模块，libmetal ≈ 对接底层驱动。</text>
+    </svg></div>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>标准 / 框架</th><th>层次</th><th>核心内容</th><th>适用场景</th></tr></thead>
+      <tbody>
+        <tr><td data-l="标准"><b>OpenAMP</b>（Linux Foundation 项目）</td><td data-l="层次">完整框架</td><td data-l="内容">remoteproc + RPMsg + VirtIO + libmetal，可与 Linux 内核的 remoteproc/rpmsg 子系统互通</td><td data-l="场景">MCU 与 MCU、Linux 与 MCU（如 STM32MP1、i.MX8）；ST 为 H7 双核提供 OpenAMP 示例</td></tr>
+        <tr><td data-l="标准"><b>RPMsg</b></td><td data-l="层次">消息层</td><td data-l="内容">基于 virtio 的消息协议：固定头（源地址、目的地址、长度、标志）+ 载荷；端点寻址，名字服务公告</td><td data-l="场景">多服务、多通道复用同一共享内存</td></tr>
+        <tr><td data-l="标准"><b>VirtIO vring</b>（OASIS 标准）</td><td data-l="层次">传输层</td><td data-l="内容">描述符表 + 可用环 + 已用环，缓冲区所有权在两侧之间传递，可零拷贝</td><td data-l="场景">消息较大、需要零拷贝或缓冲池复用</td></tr>
+        <tr><td data-l="标准"><b>RPMsg‑Lite</b>（NXP）</td><td data-l="层次">轻量消息层</td><td data-l="内容">兼容 RPMsg 线格式的精简实现，占用更小，支持裸机与 RTOS</td><td data-l="场景">资源紧张的 MCU 双核，如 i.MX RT1170、LPC55S69</td></tr>
+        <tr><td data-l="标准"><b>eRPC</b>（NXP 开源）</td><td data-l="层次">RPC 层</td><td data-l="内容">用 IDL 描述接口，自动生成客户端与服务端存根；传输可选 RPMsg‑Lite、UART、SPI 等</td><td data-l="场景">需要“像调函数一样”跨核调用</td></tr>
+        <tr><td data-l="标准"><b>AUTOSAR IOC</b></td><td data-l="层次">OS 服务</td><td data-l="内容">AUTOSAR OS 的跨核 / 跨 OS‑Application 通信器，由配置生成发送接收接口，支持队列与最新值两种语义</td><td data-l="场景">汽车多核 ECU</td></tr>
+        <tr><td data-l="标准"><b>序列化格式</b></td><td data-l="层次">载荷编码</td><td data-l="内容">nanopb（Protocol Buffers）、CBOR、TLV 自定义编码</td><td data-l="场景">两侧编译器或结构体版本不一致时，替代直接拷贝 C 结构体</td></tr>
+      </tbody></table></div>
+    <div class="grid2">
+      <div class="card"><h4>何时用自研三件套</h4><ul><li>单一或少量固定通道，消息格式稳定</li><li>需要可逐行审计、确定性的时延</li><li>RAM 只有几 KB 可给通信</li></ul></div>
+      <div class="card"><h4>何时上 OpenAMP / RPMsg</h4><ul><li>需与 Linux 主核互通，或复用现成的 rpmsg 驱动</li><li>多服务动态注册、需要服务发现</li><li>需要零拷贝的大块数据与缓冲池</li></ul></div>
+    </div>
+    <p class="cap">协议细节（头部字段、缓冲区默认大小、通道地址）随版本与实现而变，集成时请以 OpenAMP、RPMsg‑Lite、eRPC 的官方文档和所用 SDK 为准。</p>
+  </div>
+</section>
+
+<!-- ======================= 检查清单 ======================= -->
+<section class="layer" id="checklist">
+  <div class="layer-head">
+    <div><div class="layer-tag">第四部分</div><h2>上线前检查清单</h2></div>
+    <p class="layer-sum">按层次排列的常见故障点。每一条都对应上文的一个机制，出问题时可以从现象反查到层次。</p>
+  </div>
+  <ul class="chk">
+    <li><span class="lv">系统层</span><b>先初始化控制块，再释放 CM4</b>否则 CM4 可能读到半初始化的 magic 和随机的 head/tail。</li>
+    <li><span class="lv">系统层</span><b>就绪等待要有超时</b>CM4 固件缺失或校验失败时，M7 不能永远自旋。</li>
+    <li><span class="lv">对接系统</span><b>CM4 的 VTOR 指向自己的向量表</b>否则中断全部跳到 M7 的向量表，表现为莫名 HardFault。</li>
+    <li><span class="lv">对接系统</span><b>两侧 .ipc_share 同址、同长、均为 NOLOAD</b>任何一侧被启动代码清零，都会抹掉对方写好的控制块。</li>
+    <li><span class="lv">对接系统</span><b>CM4 的 FLASH ORIGIN 等于 BOOT 地址</b>链接地址与启动地址不一致，复位向量就是错的。</li>
+    <li><span class="lv">硬件层</span><b>M7 侧共享区不可缓存，或做 Cache 维护</b>“偶尔读到旧数据”几乎都是这个原因。</li>
+    <li><span class="lv">硬件层</span><b>写侧 DMB 在发布 head 之前，读侧 DMB 在读 slot 之前</b><code>volatile</code> 不能代替屏障。</li>
+    <li><span class="lv">硬件层</span><b>持 HSEM 时只做内存操作</b>临界区控制在几十微秒内；启动时统一清理悬挂锁。</li>
+    <li><span class="lv">对接模块</span><b>RING_SLOTS 为 2 的幂</b>否则 32 位计数器回绕时槽位下标跳变。</li>
+    <li><span class="lv">对接模块</span><b>非法长度要跳过槽位</b>只返回 false 不前移 tail，队列会被一条坏消息永久卡死。</li>
+    <li><span class="lv">对接底层驱动</span><b>门铃只在空→非空时敲</b>高频数据流下逐条中断会把对端打断到无暇处理业务。</li>
+    <li><span class="lv">对接底层驱动</span><b>先清 pending，再循环读到空</b>反过来会丢失唤醒；ISR 中不做 memcpy、不调用阻塞接口。</li>
+  </ul>
+</section>
+
+<footer>
+  <p>本站内容依据《多核MCU的核间通信设计》（嵌入式软件客栈）整理，并在系统状态机、Cache 一致性、RTOS 集成、丢失唤醒、通讯标准等方面做了工程扩展。芯片相关的寄存器、地址与容量以所用型号的参考手册和数据手册为准；示例代码用于讲解原理，量产前需结合具体工程验证。</p>
+</footer>
+</main>
+</div>
+
+<script>
+{
+  const NS = 'http://www.w3.org/2000/svg';
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  /* --- tiny C highlighter --- */
+  const KW = 'void|bool|return|if|else|while|for|static|volatile|const|typedef|struct|sizeof|true|false|MEMORY|NOLOAD';
+  const TY = 'uint8_t|uint16_t|uint32_t|BaseType_t|TaskHandle_t|ShareCtrl_t|ShareRing_t|Config_t|MPU_Region_InitTypeDef';
+  const re = new RegExp('(\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/)|(#\\w+)|\\b(' + KW + ')\\b|\\b(' + TY + ')\\b|\\b(0x[0-9A-Fa-f]+u?|\\d+u?)\\b|\\b(__\\w+|\\w+)(?=\\()', 'g');
+  document.querySelectorAll('.code code').forEach(el => {
+    const src = el.textContent;
+    let out = '', last = 0, m;
+    re.lastIndex = 0;
+    while ((m = re.exec(src))) {
+      out += esc(src.slice(last, m.index));
+      const t = esc(m[0]);
+      const cls = m[1] ? 'cm' : m[2] ? 'pp' : m[3] ? 'k' : m[4] ? 'ty' : m[5] ? 'nu' : 'fx';
+      out += '<span class="' + cls + '">' + t + '</span>';
+      last = m.index + m[0].length;
+    }
+    out += esc(src.slice(last));
+    el.innerHTML = out;
+  });
+
+  /* --- slot cells in static diagrams --- */
+  const cells = (id, x0, y, w, h, filled, n) => {
+    const g = document.getElementById(id); if (!g) return;
+    let s = '';
+    const cw = w / n;
+    for (let i = 0; i < n; i++) {
+      const on = filled.includes(i);
+      s += '<rect x="' + (x0 + i * cw + 1).toFixed(1) + '" y="' + y + '" width="' + (cw - 2).toFixed(1) + '" height="' + h + '" rx="2" style="fill:' + (on ? 'var(--sh)' : 'var(--panel)') + ';stroke:var(--line)"/>';
+    }
+    g.innerHTML = s;
+  };
+  cells('cells1', 452, 134, 196, 18, [3,4,5,6], 16);
+  cells('cells2', 452, 174, 196, 18, [9,10], 16);
+  cells('cells3', 492, 146, 306, 20, [2,3,4,5,6], 16);
+  {
+    const g = document.getElementById('slotticks');
+    if (g) { let s=''; for (let i=1;i<16;i++){ const x=460+i*330/16; s+='<path d="M'+x.toFixed(1)+' 50V120" style="stroke:var(--sh);stroke-width:.8;opacity:.6"/>'; } g.innerHTML=s; }
+  }
+
+  /* --- interactive SPSC ring --- */
+  const SLOTS = 16;
+  const st = { head: 0, tail: 0, pending: false, seq: 1, data: new Array(SLOTS).fill(null) };
+  const svg = document.getElementById('ringsvg');
+  const logEl = document.getElementById('ringlog');
+  const hex = v => '0x' + (v >>> 0).toString(16).toUpperCase().padStart(8, '0');
+  const log = (msg, cls) => {
+    const d = document.createElement('div');
+    if (cls) d.className = cls;
+    d.textContent = msg;
+    logEl.prepend(d);
+    while (logEl.children.length > 40) logEl.lastChild.remove();
+  };
+  const cnt = () => (st.head - st.tail) >>> 0;
+  const state = () => cnt() === 0 ? 'EMPTY' : cnt() >= SLOTS ? 'FULL' : 'PARTIAL';
+  const arc = (cx, cy, r0, r1, a0, a1) => {
+    const p = (r, a) => [(cx + r * Math.cos(a)).toFixed(2), (cy + r * Math.sin(a)).toFixed(2)];
+    const [x0, y0] = p(r1, a0), [x1, y1] = p(r1, a1), [x2, y2] = p(r0, a1), [x3, y3] = p(r0, a0);
+    return 'M' + x0 + ' ' + y0 + 'A' + r1 + ' ' + r1 + ' 0 0 1 ' + x1 + ' ' + y1 + 'L' + x2 + ' ' + y2 + 'A' + r0 + ' ' + r0 + ' 0 0 0 ' + x3 + ' ' + y3 + 'Z';
+  };
+  const draw = () => {
+    if (!svg) return;
+    const cx = 170, cy = 170, r0 = 92, r1 = 140;
+    const step = Math.PI * 2 / SLOTS;
+    let s = '';
+    const hi = st.head % SLOTS, ti = st.tail % SLOTS;
+    for (let i = 0; i < SLOTS; i++) {
+      const a0 = -Math.PI / 2 + i * step + 0.02, a1 = a0 + step - 0.04;
+      const on = st.data[i] !== null;
+      s += '<path d="' + arc(cx, cy, r0, r1, a0, a1) + '" style="fill:' + (on ? 'var(--shs)' : 'var(--panel)') + ';stroke:' + (on ? 'var(--sh)' : 'var(--line)') + ';stroke-width:1.4"/>';
+      const am = a0 + (step - 0.04) / 2;
+      const tx = cx + 116 * Math.cos(am), ty = cy + 116 * Math.sin(am);
+      s += '<text x="' + tx.toFixed(1) + '" y="' + (ty + 5).toFixed(1) + '" class="tc mono" style="font-size:12.5px;' + (on ? 'fill:var(--sh);font-weight:600' : 'fill:var(--mute)') + '">' + (on ? '#' + st.data[i] : i) + '</text>';
+    }
+    const ptr = (idx, r, color, label, dy) => {
+      const am = -Math.PI / 2 + idx * step + step / 2;
+      const x = cx + r * Math.cos(am), y = cy + r * Math.sin(am);
+      const xi = cx + (r0 - 4) * Math.cos(am), yi = cy + (r0 - 4) * Math.sin(am);
+      return '<path d="M' + x.toFixed(1) + ' ' + y.toFixed(1) + 'L' + xi.toFixed(1) + ' ' + yi.toFixed(1) + '" style="stroke:' + color + ';stroke-width:2.5" marker-end="url(#' + (label === 'head' ? 'a7' : 'a4') + ')"/>' +
+        '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4" style="fill:' + color + '"/>';
+    };
+    s += ptr(hi, 44, 'var(--m7)', 'head');
+    s += ptr(ti, 58, 'var(--m4)', 'tail');
+    s += '<text x="' + cx + '" y="' + (cy - 8) + '" class="tc tb" style="font-size:15px">' + state() + '</text>';
+    s += '<text x="' + cx + '" y="' + (cy + 14) + '" class="tc tm">' + cnt() + ' / ' + SLOTS + '</text>';
+    s += '<text x="8" y="334" style="font-size:13px;fill:var(--m7)">● head</text><text x="80" y="334" style="font-size:13px;fill:var(--m4)">● tail</text>';
+    if (st.pending) s += '<text x="332" y="334" class="te" style="font-size:13px;fill:var(--ir)">pending</text>';
+    svg.innerHTML = s;
+    document.getElementById('vhead').textContent = hex(st.head);
+    document.getElementById('vtail').textContent = hex(st.tail);
+    document.getElementById('vcnt').textContent = String(cnt());
+    const vs = document.getElementById('vstate');
+    vs.textContent = state() + (st.pending ? ' · pending' : '');
+  };
+  const send = () => {
+    if (cnt() >= SLOTS) { log('ipc_send(): head−tail >= 16，队列满，返回 false', 'bad'); return; }
+    const i = st.head % SLOTS;
+    st.data[i] = st.seq;
+    log('写 slot[' + i + '] = 消息#' + st.seq + ' → __DMB() → head = ' + hex(st.head + 1) + ' → __DSB()');
+    st.seq++;
+    st.head = (st.head + 1) >>> 0;
+    if (cnt() === 1) { st.pending = true; log('ipc_doorbell(): head−tail == 1，空→非空，敲门铃；CM4 ISR 置 pending', 'ir'); }
+    else log('ipc_doorbell(): head−tail == ' + cnt() + '，不敲门铃（合并）');
+    draw();
+  };
+  const recv = quiet => {
+    if (cnt() === 0) { if (!quiet) log('ipc_recv(): tail == head，空，返回 false'); return false; }
+    const i = st.tail % SLOTS;
+    log('__DMB() → 读 slot[' + i + '] 得消息#' + st.data[i] + ' → __DMB() → tail = ' + hex(st.tail + 1), 'ok');
+    st.data[i] = null;
+    st.tail = (st.tail + 1) >>> 0;
+    draw();
+    return true;
+  };
+  const drain = () => {
+    st.pending = false;
+    log('处理任务：先清 pending，再循环 ipc_recv() 直到返回 false');
+    let n = 0; while (recv(true)) n++;
+    log('本轮抽取 ' + n + ' 条，队列已空');
+    draw();
+  };
+  const reset = start => {
+    st.head = st.tail = start >>> 0; st.pending = false; st.seq = 1; st.data.fill(null);
+    logEl.textContent = '';
+    log('复位：head = tail = ' + hex(start));
+    draw();
+  };
+  const on = (id, fn) => { const b = document.getElementById(id); if (b) b.addEventListener('click', fn); };
+  on('bsend', send);
+  on('brecv', () => recv(false));
+  on('bdrain', drain);
+  on('bwrap', () => { reset(0xFFFFFFFA); log('计数器将在 6 次 send 后回绕到 0x00000000；head−tail 与 % 16 依旧正确'); });
+  on('breset', () => reset(0));
+  reset(0);
+  send(); send(); send(); recv(false);
+
+  /* --- active section highlight --- */
+  const links = [...document.querySelectorAll('.toc a, .topnav a')];
+  const ids = [...new Set(links.map(a => a.getAttribute('href').slice(1)))];
+  const secs = ids.map(id => document.getElementById(id)).filter(Boolean);
+  const mark = () => {
+    let cur = secs[0] && secs[0].id;
+    for (const s of secs) if (s.getBoundingClientRect().top < 120) cur = s.id;
+    const top = ['overview','system','hardware','software','sw-system','sw-module','sw-driver','sw-proto','checklist'];
+    let topCur = 'overview';
+    for (const id of top) { const e = document.getElementById(id); if (e && e.getBoundingClientRect().top < 120) topCur = id; }
+    links.forEach(a => {
+      const h = a.getAttribute('href').slice(1);
+      a.classList.toggle('on', a.closest('.topnav') ? h === topCur : h === cur);
+    });
+  };
+  let tick = false;
+  addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(() => { mark(); tick = false; }); } }, { passive: true });
+  mark();
+}
+</script>
+
+</body>
+</html>
