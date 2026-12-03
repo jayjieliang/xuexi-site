@@ -42,6 +42,7 @@ a { color: var(--accent); }
 .brand { font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .brand-mark { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: var(--accent-ink);
   display: grid; place-items: center; font-size: 15px; }
+.author { font-size: 13px; color: var(--muted); border-left: 1px solid var(--line); padding-left: 12px; white-space: nowrap; }
 .nav { display: flex; gap: 4px; margin-left: 8px; }
 .nav a { color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 8px; font-size: 15px; }
 .nav a:hover { background: var(--surface-2); color: var(--text); }
@@ -141,4 +142,8 @@ td.body-cell { min-width: 260px; max-width: 520px; white-space: pre-wrap; word-b
   .nav { display: none; }
   .hero { padding-top: 36px; }
   .user-chip { display: none; }
+  .topbar .wrap { gap: 8px; }
+  .brand { font-size: 16px; }
+  .author { font-size: 12px; padding-left: 8px; }
+  #loginBtn, #logoutBtn { padding: 6px 10px; font-size: 14px; }
 }
